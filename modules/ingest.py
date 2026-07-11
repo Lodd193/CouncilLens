@@ -68,10 +68,13 @@ def get_minutes_pdf_url(mid, session=None):
         href = link["href"]
         text = link.get_text(strip=True).lower()
         if href.lower().endswith(".pdf") and "minute" in text:
-            if href.startswith("http"):
-                return href
-            return BASE_URL + "/" + href.lstrip("/")
+            full_url = href if href.startswith("http") else BASE_URL + "/" + href.lstrip("/")
+            if full_url.startswith(BASE_URL):
+                return full_url
     return None
+
+
+MAX_PDF_BYTES = 20 * 1024 * 1024  # 20 MB
 
 
 def download_pdf(pdf_url, dest_path, session=None):
@@ -79,6 +82,9 @@ def download_pdf(pdf_url, dest_path, session=None):
     s = session or _session()
     resp = s.get(pdf_url, timeout=30)
     if resp.status_code == 200 and resp.content[:4] == b"%PDF":
+        if len(resp.content) > MAX_PDF_BYTES:
+            print(f"  Skipped (too large: {len(resp.content)//1024}KB): {pdf_url}")
+            return False
         dest_path.write_bytes(resp.content)
         return True
     return False
