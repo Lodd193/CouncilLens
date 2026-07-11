@@ -3,8 +3,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-ANTHROPIC_API_KEY = os.environ["ANTHROPIC_API_KEY"]
-VOYAGE_API_KEY = os.environ["VOYAGE_API_KEY"]
+ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
+VOYAGE_API_KEY = os.environ.get("VOYAGE_API_KEY", "")
 
 LLM_MODEL = "claude-sonnet-4-6"
 EMBED_MODEL = "voyage-3-lite"

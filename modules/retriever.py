@@ -4,13 +4,27 @@ from pathlib import Path
 from config import VOYAGE_API_KEY, CHROMA_PATH, COLLECTION_NAME, EMBED_MODEL, CHUNK_SIZE, CHUNK_OVERLAP, TOP_K
 from modules.ingest import extract_text_from_pdf, chunk_text
 
-_voyage = voyageai.Client(api_key=VOYAGE_API_KEY)
-_chroma = chromadb.PersistentClient(path=CHROMA_PATH)
-_collection = _chroma.get_or_create_collection(COLLECTION_NAME)
+_voyage = None
+_collection = None
+
+
+def _get_voyage():
+    global _voyage
+    if _voyage is None:
+        _voyage = voyageai.Client(api_key=VOYAGE_API_KEY)
+    return _voyage
+
+
+def _get_collection():
+    global _collection
+    if _collection is None:
+        client = chromadb.PersistentClient(path=CHROMA_PATH)
+        _collection = client.get_or_create_collection(COLLECTION_NAME)
+    return _collection
 
 
 def _embed(texts, input_type="document"):
-    result = _voyage.embed(texts, model=EMBED_MODEL, input_type=input_type)
+    result = _get_voyage().embed(texts, model=EMBED_MODEL, input_type=input_type)
     return result.embeddings
 
 
@@ -24,7 +38,7 @@ def ingest_pdf(pdf_path):
         return 0
 
     ids = [f"{meeting_name}__chunk_{i}" for i in range(len(chunks))]
-    existing = set(_collection.get(ids=ids)["ids"])
+    existing = set(_get_collection().get(ids=ids)["ids"])
     new_indices = [i for i, uid in enumerate(ids) if uid not in existing]
 
     if not new_indices:
@@ -34,7 +48,7 @@ def ingest_pdf(pdf_path):
     new_chunks = [chunks[i] for i in new_indices]
     embeddings = _embed(new_chunks, input_type="document")
 
-    _collection.add(
+    _get_collection().add(
         ids=new_ids,
         documents=new_chunks,
         embeddings=embeddings,
@@ -56,7 +70,7 @@ def ingest_all(sample_dir="sample_data"):
 def query(question, top_k=TOP_K):
     """Return top_k relevant chunks for a question, each with meeting label."""
     embedding = _embed([question], input_type="query")[0]
-    results = _collection.query(query_embeddings=[embedding], n_results=top_k)
+    results = _get_collection().query(query_embeddings=[embedding], n_results=top_k)
     return [
         {"text": doc, "meeting": meta["meeting"]}
         for doc, meta in zip(results["documents"][0], results["metadatas"][0])
@@ -65,13 +79,13 @@ def query(question, top_k=TOP_K):
 
 def list_meetings():
     """Return sorted list of unique meeting names in the collection."""
-    results = _collection.get(include=["metadatas"])
+    results = _get_collection().get(include=["metadatas"])
     return sorted({m["meeting"] for m in results["metadatas"]})
 
 
 def get_meeting_chunks(meeting_name):
     """Return all text chunks for a given meeting."""
-    results = _collection.get(
+    results = _get_collection().get(
         where={"meeting": meeting_name},
         include=["documents"],
     )
