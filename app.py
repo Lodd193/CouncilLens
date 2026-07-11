@@ -5,6 +5,10 @@ from pathlib import Path
 from config import ANTHROPIC_API_KEY, LLM_MODEL
 from modules.retriever import query, list_meetings, get_meeting_chunks
 
+@st.cache_data(ttl=300)
+def cached_meetings():
+    return list_meetings()
+
 MAX_EXTRACT_CHUNKS = 15  # cap extraction context to ~12k tokens
 
 client = anthropic.Anthropic(
@@ -73,13 +77,16 @@ if mode == "Q&A":
     )
     if st.button("Ask", type="primary") and question.strip():
         with st.spinner("Searching minutes..."):
-            answer = answer_question(question.strip())
-        st.markdown(answer)
+            try:
+                answer = answer_question(question.strip())
+                st.markdown(answer)
+            except Exception as e:
+                st.error(f"Something went wrong: {e}")
 
 # ── Extraction mode ───────────────────────────────────────────────────────────
 else:
     st.subheader("Extract decisions from a meeting")
-    meetings = list_meetings()
+    meetings = cached_meetings()
     if not meetings:
         st.warning(
             "No meetings indexed yet. Run `python modules/retriever.py` first."
@@ -92,5 +99,8 @@ else:
         )
         if st.button("Extract", type="primary"):
             with st.spinner("Extracting decisions, actions and topics..."):
-                result = extract_meeting(selected)
-            st.markdown(result)
+                try:
+                    result = extract_meeting(selected)
+                    st.markdown(result)
+                except Exception as e:
+                    st.error(f"Something went wrong: {e}")
