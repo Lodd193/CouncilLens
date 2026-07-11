@@ -1,3 +1,4 @@
+import sys
 import streamlit as st
 import anthropic
 import httpx
@@ -81,7 +82,8 @@ if mode == "Q&A":
                 answer = answer_question(question.strip())
                 st.markdown(answer)
             except Exception as e:
-                st.error(f"Something went wrong: {e}")
+                print(f"ERROR: {e}", file=sys.stderr)
+                st.error("Something went wrong. Please try again.")
 
 # ── Extraction mode ───────────────────────────────────────────────────────────
 else:
@@ -103,4 +105,5 @@ else:
                     result = extract_meeting(selected)
                     st.markdown(result)
                 except Exception as e:
-                    st.error(f"Something went wrong: {e}")
+                    print(f"ERROR: {e}", file=sys.stderr)
+                st.error("Something went wrong. Please try again.")
