@@ -1,10 +1,16 @@
 import streamlit as st
 import anthropic
+import httpx
 from pathlib import Path
 from config import ANTHROPIC_API_KEY, LLM_MODEL
 from modules.retriever import query, list_meetings, get_meeting_chunks
 
-client = anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+MAX_EXTRACT_CHUNKS = 15  # cap extraction context to ~12k tokens
+
+client = anthropic.Anthropic(
+    api_key=ANTHROPIC_API_KEY,
+    timeout=httpx.Timeout(60.0),
+)
 
 QA_PROMPT = Path("prompts/qa_prompt.txt").read_text()
 EXTRACT_PROMPT = Path("prompts/extract_prompt.txt").read_text()
@@ -21,8 +27,11 @@ def answer_question(question):
     message = client.messages.create(
         model=LLM_MODEL,
         max_tokens=1024,
+        temperature=0,
         messages=[{"role": "user", "content": prompt}],
     )
+    if not message.content:
+        return "No response received from the model."
     return message.content[0].text
 
 
@@ -30,13 +39,16 @@ def extract_meeting(meeting_name):
     chunks = get_meeting_chunks(meeting_name)
     if not chunks:
         return "No content found for this meeting."
-    text = "\n\n".join(chunks)
+    text = "\n\n".join(chunks[:MAX_EXTRACT_CHUNKS])
     prompt = EXTRACT_PROMPT.format(text=text)
     message = client.messages.create(
         model=LLM_MODEL,
         max_tokens=1024,
+        temperature=0,
         messages=[{"role": "user", "content": prompt}],
     )
+    if not message.content:
+        return "No response received from the model."
     return message.content[0].text
 
 
