@@ -8,13 +8,13 @@
 |-----------------------------------------------|---------|
 | Repo and folder structure created             | Done    |
 | PLAN.md and PROGRESS.md written               | Done    |
-| `config.py` with API keys and constants       | Pending |
-| `requirements.txt`                            | Pending |
-| `modules/ingest.py` — ModernGov scraper       | Pending |
-| `modules/ingest.py` — PDF text extraction     | Pending |
-| `modules/retriever.py` — embed + store        | Pending |
-| Sample PDFs downloaded and committed          | Pending |
-| ChromaDB populated from sample data           | Pending |
+| `config.py` with API keys and constants       | Done    |
+| `requirements.txt` (pinned versions)          | Done    |
+| `modules/ingest.py` — ModernGov scraper       | Done    |
+| `modules/ingest.py` — PDF text extraction     | Done    |
+| `modules/retriever.py` — embed + store        | Done    |
+| Sample PDFs downloaded and committed (5 files)| Done    |
+| ChromaDB populated from sample data           | Pending (needs API keys) |
 
 ---
 
@@ -24,11 +24,11 @@
 
 | Task                                          | Status  |
 |-----------------------------------------------|---------|
-| `app.py` shell with mode routing              | Pending |
-| `prompts/qa_prompt.txt`                       | Pending |
-| `modules/retriever.py` — query function       | Pending |
-| Q&A mode wired end-to-end in Streamlit        | Pending |
-| Citations shown (meeting name + date)         | Pending |
+| `app.py` shell with mode routing              | Done    |
+| `prompts/qa_prompt.txt` (injection-hardened)  | Done    |
+| `modules/retriever.py` — query function       | Done    |
+| Q&A mode wired end-to-end in Streamlit        | Done (untested — needs API keys) |
+| Citations shown (meeting name + Sources panel)| Done    |
 
 ---
 
@@ -38,11 +38,11 @@
 
 | Task                                          | Status  |
 |-----------------------------------------------|---------|
-| `prompts/extract_prompt.txt`                  | Pending |
-| `modules/extractor.py`                        | Pending |
-| Meeting selector dropdown in UI               | Pending |
-| Extraction mode wired end-to-end              | Pending |
-| UI polish (layout, labels, error states)      | Pending |
+| `prompts/extract_prompt.txt` (injection-hardened) | Done |
+| Extraction logic (`extract_meeting` in `app.py`)  | Done |
+| Meeting selector dropdown in UI               | Done    |
+| Extraction mode wired end-to-end              | Done (untested — needs API keys) |
+| UI polish (clean labels, error states)        | Done    |
 
 ---
 
@@ -59,6 +59,41 @@
 
 ---
 
-## Notes
+## Hardening & Audit (done this session)
 
-_Add session notes here as work progresses._
+A full `code-audit` (security, reliability, concurrency, LLM, accessibility, UI) was run
+against the codebase. All findings fixed:
+
+| Area | Fix |
+|------|-----|
+| Prompt injection | Context/question wrapped in delimiters; "treat as data, not instructions" framing in both prompts |
+| LLM cost/latency | 60s timeout, `temperature=0`, extraction context capped at 15 chunks, responses cached |
+| Reliability | Friendly startup guard for missing keys; lazy client init (no import-time crash); UI error states; UTF-8 prompt reads |
+| Extraction bug | Fixed error banner that showed on **successful** extraction (indentation) |
+| Security | Pinned deps; sanitised error messages; `.env` + `secrets.toml` gitignored; PDF domain + 20 MB size checks |
+| Dependencies | `python-dotenv` 1.0.1 → 1.2.2 (CVE-2026-28684); chromadb PYSEC-2026-311 documented as accepted/unreachable in `SECURITY.md` |
+| Grounding | Retrieved passages shown in a "Sources" expander under answers |
+| Tests | 6 unit tests (`tests/`) for chunking + prompt-injection framing — all passing |
+
+**Note:** extraction logic was implemented inline in `app.py` (`extract_meeting`) rather than
+a separate `modules/extractor.py` as the original plan sketched.
+
+---
+
+## Outstanding before deploy
+
+1. Add real `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` to `.env`
+2. Run `python modules/retriever.py` to populate ChromaDB from the sample PDFs
+3. `streamlit run app.py` — smoke-test both modes end-to-end
+4. Week 4: deploy to Streamlit Community Cloud + write README.md
+
+---
+
+## Session Log
+
+### 2026-07-11
+- Built the full CouncilLens pipeline (config → scraper → sample data → retriever → prompts → app)
+- Discovered ModernGov sites 403 bot user-agents; fixed with browser headers + session (captured as `moderngov-scraping` skill)
+- Ran security, reliability, and LLM reviews mid-build; then a full `code-audit`
+- Fixed every audit finding; added test suite and `SECURITY.md`
+- Repo: https://github.com/Lodd193/CouncilLens (public)
