@@ -151,10 +151,11 @@ def collect_committee(session, council, committee, data_dir=DATA_DIR, today=None
     summary["listed"] = len(meetings)
 
     for listed in meetings:
-        meeting_id = field(listed, "meetingid")
-        label = f"{field(listed, 'meetingdate')} (meeting {meeting_id})"
-        path = folder / f"{meeting_id}.json"
+        label = f"{field(listed, 'meetingdate')} (meeting {field(listed, 'meetingid')})"
         try:
+            # The number becomes a file name, so anything that is not a number is refused.
+            meeting_id = int(field(listed, "meetingid"))
+            path = folder / f"{meeting_id}.json"
             listed_date = parse_date(field(listed, "meetingdate"))
             reason = reason_to_skip(field(listed, "meetingstatus"), listed_date, today)
             records = []
@@ -163,12 +164,16 @@ def collect_committee(session, council, committee, data_dir=DATA_DIR, today=None
                 meeting = fetch_xml(
                     session, council["address"], "GetMeeting", {"lMeetingId": meeting_id}
                 )
-                if field(meeting, "meetingid") != meeting_id:
+                if int(field(meeting, "meetingid")) != meeting_id:
                     raise ValueError("the feed returned a different meeting")
                 if parse_date(field(meeting, "meetingdate")) != listed_date:
                     raise ValueError("the meeting's date does not match the meeting list")
+                # The status may have changed since the list was read.
+                reason = reason_to_skip(field(meeting, "meetingstatus"), listed_date, today)
                 records = build_records(meeting, council, committee)
-                if not any(record["minutes_text"] for record in records):
+                if reason is None and not any(record["minutes_text"] for record in records):
+                    if field(meeting, "minutepublished") == "True":
+                        raise ValueError("the feed says minutes are published but sent none")
                     reason = "no minutes"
 
             if reason:
@@ -178,7 +183,8 @@ def collect_committee(session, council, committee, data_dir=DATA_DIR, today=None
                 continue
 
             save_records(path, records)
-        except (requests.RequestException, ET.ParseError, ValueError) as error:
+        except (OSError, ET.ParseError, ValueError) as error:
+            # OSError covers both web request errors and problems saving the file.
             # A copy saved by an earlier run is left in place.
             summary["failed"].append((label, str(error)))
             print(f"  Failed: {label}")
