@@ -69,10 +69,12 @@ Council_RAG_System/
 
 | Week | Goal                                              | Status  |
 |------|---------------------------------------------------|---------|
-| 1    | Repo, ingest pipeline, sample data, ChromaDB      | Pending |
-| 2    | Q&A mode end-to-end, Streamlit shell              | Pending |
-| 3    | Extraction mode, prompts, UI polish               | Pending |
+| 1    | Repo, ingest pipeline, sample data, ChromaDB      | Built   |
+| 2    | Q&A mode end-to-end, Streamlit shell              | Built   |
+| 3    | Extraction mode, prompts, UI polish               | Built   |
 | 4    | Deploy to Streamlit Community Cloud, README       | Pending |
+
+Reviewed 28 December 2026. Fixes needed before week 4 are listed under "Next steps" in `PROGRESS.md`.
 
 ---
 

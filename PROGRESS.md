@@ -89,6 +89,15 @@ a separate `modules/extractor.py` as the original plan sketched.
 
 ---
 
+## Next steps (reviewed 28 December 2026)
+
+1. Fix the meeting dates. A check of the five sample files found the wrong date on every one: the app labels each file with the date its minutes were approved, not the date of the meeting.
+2. Fix extraction mode, which stops early on long meetings
+3. Write a set of test questions with known answers
+4. Deploy, then write `README.md`
+
+---
+
 ## Session Log
 
 ### 2026-07-11
