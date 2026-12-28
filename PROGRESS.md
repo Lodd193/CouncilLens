@@ -2,7 +2,7 @@
 
 ## Week 1 — Ingestion Pipeline
 
-**Goal:** Scraper downloads Sandwell ModernGov minutes PDFs, extracts text, embeds into ChromaDB. Sample data bundled in repo.
+**Goal:** Scraper downloads council minutes PDFs from ModernGov, extracts text, embeds into ChromaDB. Sample data bundled in repo.
 
 | Task                                          | Status  |
 |-----------------------------------------------|---------|
