@@ -8,7 +8,7 @@ from pathlib import Path
 BASE_URL = "https://sandwell.moderngov.co.uk"
 SAMPLE_DIR = Path("sample_data")
 
-# Known Sandwell committee IDs on ModernGov
+# Committee IDs on the ModernGov site above. Each council has its own numbers.
 COMMITTEE_IDS = {
     "Council": 137,
     "Cabinet": 143,
@@ -116,7 +116,7 @@ def chunk_text(text, chunk_size=800, overlap=100):
 
 
 def download_sample_data(n=5):
-    """Download n minutes PDFs from Sandwell ModernGov into sample_data/."""
+    """Download n minutes PDFs from the council's ModernGov site into sample_data/."""
     SAMPLE_DIR.mkdir(exist_ok=True)
     s = _session()
     downloaded = 0

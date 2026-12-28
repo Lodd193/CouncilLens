@@ -2,9 +2,9 @@
 
 > **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
-**Goal:** Build a Streamlit RAG app over Sandwell Council published meeting minutes with Q&A and structured extraction modes.
+**Goal:** Build a Streamlit RAG app over published council meeting minutes with Q&A and structured extraction modes.
 
-**Architecture:** A standalone ingestion script scrapes sandwell.moderngov.co.uk, downloads minutes PDFs, extracts text with pdfplumber, chunks it, embeds with Voyage AI, and stores in ChromaDB. The Streamlit app has two modes: Q&A (retrieve relevant chunks, answer with citations) and Extraction (structured decisions/actions/topics per meeting).
+**Architecture:** A standalone ingestion script scrapes a council's ModernGov website, downloads minutes PDFs, extracts text with pdfplumber, chunks it, embeds with Voyage AI, and stores in ChromaDB. The Streamlit app has two modes: Q&A (retrieve relevant chunks, answer with citations) and Extraction (structured decisions/actions/topics per meeting).
 
 **Tech Stack:** Python, Streamlit, Anthropic API (claude-sonnet-4-6), Voyage AI (voyage-3-lite), ChromaDB, pdfplumber, BeautifulSoup, requests.
 
@@ -377,7 +377,7 @@ git commit -m "feat: add ChromaDB ingestion and retrieval"
 **Step 1: Write `prompts/qa_prompt.txt`**
 
 ```
-You are an assistant that answers questions about Sandwell Council committee meeting minutes.
+You are an assistant that answers questions about council committee meeting minutes.
 
 You will be given excerpts from meeting minutes as context. Use only the provided context to answer.
 If the answer is not in the context, say so — do not make things up.
@@ -393,7 +393,7 @@ Question: {question}
 **Step 2: Write `prompts/extract_prompt.txt`**
 
 ```
-You are an assistant that extracts structured information from Sandwell Council committee meeting minutes.
+You are an assistant that extracts structured information from council committee meeting minutes.
 
 From the provided minutes text, extract:
 
@@ -464,7 +464,7 @@ def extract_meeting(meeting_name):
 
 st.set_page_config(page_title="CouncilLens", page_icon="🏛")
 st.title("CouncilLens")
-st.caption("Explore Sandwell Council meeting minutes with AI")
+st.caption("Explore council meeting minutes with AI")
 
 mode = st.radio("Mode", ["Q&A", "Meeting Extraction"], horizontal=True)
 

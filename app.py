@@ -85,7 +85,7 @@ if not ANTHROPIC_API_KEY or not VOYAGE_API_KEY:
     st.stop()
 
 st.title("CouncilLens")
-st.caption("AI assistant for Sandwell Council meeting minutes")
+st.caption("AI assistant for council meeting minutes")
 
 st.divider()
 
