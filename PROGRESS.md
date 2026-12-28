@@ -1,4 +1,26 @@
-# CouncilLens — Progress Log
+# CouncilLens: progress log
+
+The project is being rebuilt to read the councils' own data feed. The steps are set out
+in `PLAN.md`.
+
+## Rebuild (from December 2026)
+
+| Step | What gets built | Status |
+|---|---|---|
+| 1 | Settings and collector for Sandwell Cabinet | Built, in review |
+| 2 | Tests that use a saved copy of the feed | Next |
+| 3 to 9 | See `PLAN.md` | To do |
+
+The collector now saves the correct date for each meeting. The app still uses the old
+PDF files, so its dates stay wrong until step 4. Reading a whole meeting still stops
+early on long ones until step 5.
+
+---
+
+# First version (July 2026)
+
+This is a record of the first version. It was built but never put online, and its
+remaining tasks are replaced by the steps above.
 
 ## Week 1 — Ingestion Pipeline
 
@@ -59,7 +81,7 @@
 
 ---
 
-## Hardening & Audit (done this session)
+## Hardening & Audit (July 2026)
 
 A full `code-audit` (security, reliability, concurrency, LLM, accessibility, UI) was run
 against the codebase. All findings fixed:
@@ -80,24 +102,6 @@ a separate `modules/extractor.py` as the original plan sketched.
 
 ---
 
-## Outstanding before deploy
-
-1. Add real `ANTHROPIC_API_KEY` and `VOYAGE_API_KEY` to `.env`
-2. Run `python modules/retriever.py` to populate ChromaDB from the sample PDFs
-3. `streamlit run app.py` — smoke-test both modes end-to-end
-4. Week 4: deploy to Streamlit Community Cloud + write README.md
-
----
-
-## Next steps (reviewed 28 December 2026)
-
-1. Fix the meeting dates. A check of the five sample files found the wrong date on every one: the app labels each file with the date its minutes were approved, not the date of the meeting.
-2. Fix extraction mode, which stops early on long meetings
-3. Write a set of test questions with known answers
-4. Deploy, then write `README.md`
-
----
-
 ## Session Log
 
 ### 2026-07-11
@@ -106,3 +110,10 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Ran security, reliability, and LLM reviews mid-build; then a full `code-audit`
 - Fixed every audit finding; added test suite and `SECURITY.md`
 - Repo: https://github.com/Lodd193/CouncilLens (public)
+
+### 2026-12-28
+- Found that all five sample files carry the wrong meeting date: each is labelled with the date its minutes were approved
+- Replaced the July plan with one based on the councils' data feed
+- Built step 1: a settings file and a collector for Sandwell Cabinet
+- Ran the collector on all 80 listed meetings: 56 saved, holding 855 agenda items, and 24 skipped
+- Found six meetings, from October 2024 to March 2025, that have decisions but no minutes in the feed
