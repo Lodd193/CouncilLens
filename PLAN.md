@@ -4,8 +4,8 @@ CouncilLens answers questions about council meetings from the published minutes.
 It looks up the relevant agenda items first, and an AI model then writes an answer
 from those items only. This approach is called retrieval-augmented generation (RAG).
 
-This plan replaces the one written in July 2026. The older documents, `PROGRESS.md`
-and `docs/plans/`, describe the first version and are kept as a record.
+This plan replaces the one written in July 2026. `PROGRESS.md` records what has been done
+so far, and `docs/plans/` holds the plan for the first version.
 
 ## Why the project is being rebuilt
 
