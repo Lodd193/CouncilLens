@@ -1,84 +1,115 @@
-# CouncilLens — Project Plan
+# CouncilLens: project plan
 
-## Overview
+CouncilLens answers questions about council meetings from the published minutes.
+It looks up the relevant agenda items first, and an AI model then writes an answer
+from those items only. This approach is called retrieval-augmented generation (RAG).
 
-A hosted Streamlit web application that lets anyone interrogate Sandwell Council's published
-committee meeting minutes using natural language. Users can ask questions across the full
-corpus of minutes and get answers with citations, or view a structured extraction of
-decisions, actions, and topics for any single meeting.
+This plan replaces the one written in July 2026. The older documents, `PROGRESS.md`
+and `docs/plans/`, describe the first version and are kept as a record.
 
----
+## Why the project is being rebuilt
 
-## Stack
+The first version downloads minutes as PDF files. It has four known faults.
 
-| Component   | Technology                        | Purpose                                      |
-|-------------|-----------------------------------|----------------------------------------------|
-| Frontend    | Streamlit                         | Browser UI, hosted on Streamlit Community Cloud |
-| Backend     | Python                            | Ingestion, retrieval, extraction             |
-| LLM         | Anthropic API (claude-sonnet-4-6) | Q&A answering and structured extraction      |
-| Embeddings  | Voyage AI (voyage-3-lite)         | Document and query embedding                 |
-| Vector Store| ChromaDB                          | Persistent local vector storage              |
-| Ingestion   | requests + BeautifulSoup          | Scraping sandwell.moderngov.co.uk            |
-| PDF Parsing | pdfplumber                        | Extracting text from downloaded minutes PDFs |
-| Hosting     | Streamlit Community Cloud (free)  | Public demo URL                              |
+| Fault | Cause | Fixed in |
+|---|---|---|
+| Every meeting date is wrong in the sample files | Each file is named after the meeting page it was found on, but the PDF there is the minutes of an earlier meeting | Step 1 collects the right dates, and step 4 moves the app to them |
+| Reading a whole meeting misses the end of long ones | The text is cut off after 15 blocks | Step 5 |
+| The setup command crashes | Python looks for `config.py` in the wrong folder | Step 4 |
+| The search index would be empty online | The index is not in the repository and nothing rebuilds it | Step 4 |
 
----
+## How the new version works
 
-## File Structure
+Both Sandwell and Wolverhampton councils use software called ModernGov, which has a
+public data feed. The new version reads that feed instead of PDF files.
+
+The app has five parts, and only the last one uses a language model.
+
+1. **Settings** (`councils.json`). Lists each council, its web address and its
+   committee numbers.
+2. **Collector** (`modules/collector.py`). Asks the feed for meetings, skips those that
+   are cancelled, in the future or without minutes, and saves the rest.
+3. **Store** (`data/`). Holds one file per meeting, with one record per agenda item.
+4. **Search**. Finds the agenda items closest to a question, with filters for council,
+   committee and date.
+5. **Answers**. The model writes an answer from those items and names the council,
+   meeting date and item for each point.
+
+The model never supplies a date or a link. The app copies both from the record.
+
+### What each record holds
+
+| Field | Meaning |
+|---|---|
+| `council` | For example, Sandwell |
+| `committee` | For example, Cabinet |
+| `meeting_id` | The council's number for the meeting |
+| `meeting_date` | The date of the meeting, such as 2022-06-22 |
+| `item_id` | The council's number for the agenda item |
+| `item_title` | The title of the agenda item |
+| `minutes_text` | The minutes as plain text, or empty if there are none |
+| `decision_text` | The decision as plain text, or empty if there is none |
+| `source_url` | The council's own page for the meeting |
+
+## Collecting the minutes
+
+This needs Python, but no AI model and no keys. From the project folder, with the
+packages in `requirements.txt` installed, run:
 
 ```
-Council_RAG_System/
-├── app.py                  ← Streamlit entry point, mode routing
-├── config.py               ← API keys, model settings, constants
-├── requirements.txt        ← All dependencies
-├── .env                    ← API keys (never committed)
-├── .gitignore
-├── PLAN.md                 ← This file
-├── PROGRESS.md             ← Week-by-week progress log
-├── docs/
-│   └── plans/              ← Detailed implementation plans
-├── modules/
-│   ├── ingest.py           ← Scrape & download minutes from ModernGov
-│   ├── retriever.py        ← ChromaDB embed + query
-│   └── extractor.py        ← Structured extraction (decisions, actions, topics)
-├── prompts/
-│   ├── qa_prompt.txt       ← System prompt for Q&A mode
-│   └── extract_prompt.txt  ← System prompt for extraction mode
-├── sample_data/
-│   └── *.pdf               ← Bundled sample minutes (committed to repo)
-└── chroma_db/              ← Vector store (gitignored)
+python -m modules.collector
 ```
 
----
+It takes about four minutes, because it pauses between requests to avoid straining the
+council's website. It ends with a summary of the meetings saved, skipped and failed,
+and the number of agenda items with empty minutes. Running it again updates the saved
+files. If a meeting fails, any copy from an earlier run is kept.
 
-## App Modes
+The saved minutes are not in this repository. That will be decided once the councils'
+terms for reusing them have been checked.
 
-### Mode 1 — Q&A
-- User types a natural-language question
-- System retrieves the top-k relevant chunks from ChromaDB
-- LLM answers grounded in retrieved chunks, citing meeting name and date
+## Build plan
 
-### Mode 2 — Meeting Extraction
-- User selects a meeting from a dropdown
-- System retrieves all chunks for that meeting
-- LLM returns structured output: decisions made, actions assigned, topics discussed
+| Step | What gets built | It is finished when | Status |
+|---|---|---|---|
+| 1 | Settings and collector for Sandwell Cabinet | Meeting 6231 is saved with the date 22 June 2022, cancelled meetings are skipped, and empty minutes are counted and reported | Built, in review |
+| 2 | Tests that use a saved copy of the feed | They pass without the internet, and fail if a date is wrong | To do |
+| 3 | Wolverhampton Cabinet | It works by changing settings only, with no new code | To do |
+| 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | To do |
+| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | To do |
+| 6 | About 20 test questions with known answers, and an AI judge that checks the sources | Search score, answer accuracy, wrong citations and cost are recorded, and the judge has been checked against marking by hand | To do |
+| 7 | Hidden instructions planted in made-up minutes | Results are recorded before and after the fix | To do |
+| 8 | README, licence and standard documents | They match the portfolio's documentation standard | To do |
+| 9 | The app online, with a daily limit on questions | A stranger can try it, and spending stops at the cap | To do |
 
----
+### How step 6 will be tested
 
-## Weeks
+- The test questions are written before the search is tuned, so the scores are fair.
+  Five of them span several meetings, and some have no answer in the minutes, to check
+  that the app says so.
+- Search and answers are scored separately. Each question lists the agenda items that
+  hold the answer, and ordinary code checks whether they were found.
+- The AI judge decides whether an agenda item supports a claim: yes, no or not sure. It
+  is compared with about 30 claims marked by hand, recording how often it passes good
+  claims and how often it catches bad ones. A second judge is added only if the first is
+  not good enough.
+- Failures are published as well as successes.
 
-| Week | Goal                                              | Status  |
-|------|---------------------------------------------------|---------|
-| 1    | Repo, ingest pipeline, sample data, ChromaDB      | Pending |
-| 2    | Q&A mode end-to-end, Streamlit shell              | Pending |
-| 3    | Extraction mode, prompts, UI polish               | Pending |
-| 4    | Deploy to Streamlit Community Cloud, README       | Pending |
+## Known gaps
 
----
+- For six Sandwell Cabinet meetings, from 16 October 2024 to 12 March 2025, the feed has
+  decisions but no minutes. The collector skips them and lists them in its summary.
+- Agenda items discussed in private have a title but no minutes.
 
-## Security & Privacy
+## Still to decide
 
-- `.env` holds all API keys — never committed
-- No sensitive data: all source documents are publicly published by Sandwell Council
-- No user data stored: sessions are stateless
-- No authentication required: this is a public read-only tool
+- Which AI model to use. It will be chosen by testing accuracy and cost.
+- Whether search uses ChromaDB or Azure AI Search.
+- Where the app will run: Azure Container Apps or Streamlit's free hosting.
+- Whether each council's terms allow its minutes to be copied, republished and used
+  with an AI model.
+
+## Care with the content
+
+Minutes are public but name real people. The app will link to the original page and ask
+readers to check it.

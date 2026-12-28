@@ -1,0 +1,12 @@
+{
+  "councils": [
+    {
+      "name": "Sandwell",
+      "address": "https://sandwell.moderngov.co.uk",
+      "collect_from": "2021-01-01",
+      "committees": [
+        { "name": "Cabinet", "id": 143 }
+      ]
+    }
+  ]
+}
