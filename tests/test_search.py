@@ -114,7 +114,8 @@ def test_items_in_both_rankings_come_first():
 
 
 def test_word_search_finds_an_exact_term(index):
-    assert titles(index.search("clock tower"))[0] == "Long Item"
+    # The stand-in model does not know this word, so only word search can find it.
+    assert titles(index.search("saturdays"))[0] == "Example Library"
 
 
 def test_meaning_search_finds_related_words(index):
@@ -155,8 +156,10 @@ def test_council_filter(index):
     assert titles(results) == ["Example Library Repairs"]
 
 
-def test_date_filter_includes_both_ends(index):
-    results = index.search("library", date_from="2023-03-01", date_to="2023-03-01")
+@pytest.mark.parametrize("method", ["search_words", "search_meaning"])
+def test_date_filter_includes_both_ends(index, method):
+    filters = {"date_from": "2023-03-01", "date_to": "2023-03-01"}
+    results = [index.get_item(item) for item in getattr(index, method)("library", filters)]
     assert {record["meeting_date"] for record in results} == {"2023-03-01"}
     assert "Example Library" in titles(results)
 
