@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made for testing, in the layout of the ModernGov feed. The meeting numbers, dates and statuses are real. -->
+<getmeetings>
+  <meetingscount> 6</meetingscount>
+  <committeescount> 1</committeescount>
+  <committee>
+    <committeeid>143</committeeid>
+    <committeetitle>Cabinet</committeetitle>
+    <committeemeetingcount> 6</committeemeetingcount>
+    <committeemeetings>
+      <meeting>
+        <meetingid>6231</meetingid>
+        <meetingdate>22/06/2022</meetingdate>
+        <meetingstatus>Confirmed</meetingstatus>
+        <meetingtime>3.30 pm</meetingtime>
+        <iswebcast>False</iswebcast>
+      </meeting>
+      <meeting>
+        <meetingid>6417</meetingid>
+        <meetingdate>17/08/2022</meetingdate>
+        <meetingstatus>New</meetingstatus>
+        <meetingtime>3.30 pm</meetingtime>
+        <iswebcast>False</iswebcast>
+      </meeting>
+      <meeting>
+        <meetingid>6234</meetingid>
+        <meetingdate>12/10/2022</meetingdate>
+        <meetingstatus>Cancelled</meetingstatus>
+        <meetingtime>3.30 pm</meetingtime>
+        <iswebcast>False</iswebcast>
+      </meeting>
+      <meeting>
+        <meetingid>6935</meetingid>
+        <meetingdate>17/07/2024</meetingdate>
+        <meetingstatus>Moved</meetingstatus>
+        <meetingtime>3.30 pm</meetingtime>
+        <iswebcast>False</iswebcast>
+      </meeting>
+      <meeting>
+        <meetingid>6962</meetingid>
+        <meetingdate>16/10/2024</meetingdate>
+        <meetingstatus>Confirmed</meetingstatus>
+        <meetingtime>3.30 pm</meetingtime>
+        <iswebcast>False</iswebcast>
+      </meeting>
+      <meeting>
+        <meetingid>7344</meetingid>
+        <meetingdate>13/01/2027</meetingdate>
+        <meetingstatus>Confirmed</meetingstatus>
+        <meetingtime>3.30 pm</meetingtime>
+        <iswebcast>False</iswebcast>
+      </meeting>
+    </committeemeetings>
+  </committee>
+</getmeetings>

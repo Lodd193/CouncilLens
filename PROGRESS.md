@@ -7,9 +7,10 @@ in `PLAN.md`.
 
 | Step | What gets built | Status |
 |---|---|---|
-| 1 | Settings and collector for Sandwell Cabinet | Built, in review |
-| 2 | Tests that use a saved copy of the feed | Next |
-| 3 to 9 | See `PLAN.md` | To do |
+| 1 | Settings and collector for Sandwell Cabinet | Done |
+| 2 | Tests that use a saved copy of the feed | Done |
+| 3 | Wolverhampton Cabinet | Next |
+| 4 to 9 | See `PLAN.md` | To do |
 
 The collector now saves the correct date for each meeting. The app still uses the old
 PDF files, so its dates stay wrong until step 4. Reading a whole meeting still stops
@@ -117,3 +118,8 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Built step 1: a settings file and a collector for Sandwell Cabinet
 - Ran the collector on all 80 listed meetings: 56 saved, holding 855 agenda items, and 24 skipped
 - Found six meetings, from October 2024 to March 2025, that have decisions but no minutes in the feed
+- Merged step 1 into the main version
+
+### 2026-12-29
+- Built step 2: tests for the collector that use a small copy of the feed with invented minutes, and need no internet
+- Checked the tests by breaking the collector on purpose in 13 ways, five of them to do with dates. The first run missed one fault, a different meeting being returned, so that test was tightened. All 13 are now caught
