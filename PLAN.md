@@ -179,6 +179,7 @@ anything is scored. A later change is dated, with the reason, and reported besid
   question and nothing false. If the minutes hold no answer, only saying so is right.
   "Incomplete" is counted apart and is not right.
 - **Three runs count as one question.** A question is right only if all three runs are right.
+  The project's director decided this on 29 December 2026, so it is no longer a draft.
   Questions where the runs differ are listed. The runs repeat the same question, so counting
   them as 72 separate results would make the range look narrower than it is.
 - **What is excluded.** No question is left out after its result is seen. A reply that can't be
