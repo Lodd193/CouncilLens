@@ -7,6 +7,14 @@
       "committees": [
         { "name": "Cabinet", "id": 143 }
       ]
+    },
+    {
+      "name": "Wolverhampton",
+      "address": "https://wolverhampton.moderngov.co.uk",
+      "collect_from": "2021-01-01",
+      "committees": [
+        { "name": "Cabinet", "id": 130 }
+      ]
     }
   ]
 }

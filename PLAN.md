@@ -60,8 +60,9 @@ packages in `requirements.txt` installed, run:
 python -m modules.collector
 ```
 
-It takes about four minutes, because it pauses between requests to avoid straining the
-council's website. It ends with a summary of the meetings saved, skipped and failed,
+It takes about 20 minutes: four for Sandwell and the rest for Wolverhampton, whose feed
+answers more slowly. It also pauses between requests to avoid straining the councils'
+websites. It ends with a summary of the meetings saved, skipped and failed,
 and the number of agenda items with empty minutes. Running it again updates the saved
 files. If a meeting fails, any copy from an earlier run is kept.
 
@@ -87,7 +88,7 @@ council has changed its feed. Running the collector itself shows that.
 |---|---|---|---|
 | 1 | Settings and collector for Sandwell Cabinet | Meeting 6231 is saved with the date 22 June 2022, cancelled meetings are skipped, and empty minutes are counted and reported | Done |
 | 2 | Tests that use a saved copy of the feed | They pass without the internet, and fail if a date is wrong | Done |
-| 3 | Wolverhampton Cabinet | It works by changing settings only, with no new code | To do |
+| 3 | Wolverhampton Cabinet | It works by changing settings only, with no new code | Built, awaiting merge |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | To do |
 | 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | To do |
 | 6 | About 20 test questions with known answers, and an AI judge that checks the sources | Search score, answer accuracy, wrong citations and cost are recorded, and the judge has been checked against marking by hand | To do |
@@ -95,13 +96,32 @@ council has changed its feed. Running the collector itself shows that.
 | 8 | README, licence and standard documents | They match the portfolio's documentation standard | To do |
 | 9 | The app online, with a daily limit on questions | A stranger can try it, and spending stops at the cap | To do |
 
+After step 3, a short research task lists other councils that could be added, without
+building anything. A council fits if:
+
+- it runs ModernGov, and its public feed can be reached
+- its minutes are in the feed as text, and not only as PDF files
+- its terms do not rule out this use
+
+More councils are added after step 6.
+
+### What step 5 will include
+
+- A drop-down to choose the council, starting with Sandwell and Wolverhampton. It lists
+  only councils whose minutes have been collected and checked.
+- A check, made by ordinary code, that any words quoted in an answer appear in the
+  minutes it cites.
+
 ### How step 6 will be tested
 
 - The test questions are written before the search is tuned, so the scores are fair.
   Five of them span several meetings, and some have no answer in the minutes, to check
-  that the app says so.
+  that the app says so. Some have conflicting evidence, such as a later meeting changing
+  an earlier decision.
 - Search and answers are scored separately. Each question lists the agenda items that
   hold the answer, and ordinary code checks whether they were found.
+- Two mistakes by the app are counted separately: giving an answer when the minutes hold
+  none, and saying there is no answer when there is one.
 - The AI judge decides whether an agenda item supports a claim: yes, no or not sure. It
   is compared with about 30 claims marked by hand, recording how often it passes good
   claims and how often it catches bad ones. A second judge is added only if the first is
@@ -113,6 +133,8 @@ council has changed its feed. Running the collector itself shows that.
 - For six Sandwell Cabinet meetings, from 16 October 2024 to 12 March 2025, the feed has
   decisions but no minutes. The collector skips them and lists them in its summary.
 - Agenda items discussed in private have a title but no minutes.
+- Wolverhampton lists the heading of its private section as an agenda item, so its count
+  of items with empty minutes is higher. These headings hold nothing to search.
 
 ## Still to decide
 
