@@ -170,6 +170,53 @@ against the minutes, and the search is not tuned, or tried on them, until they a
   itself afterwards.
 - The code stops before the total cost of scoring can pass $1.60.
 
+#### Rules to settle before the paid run
+
+This is a draft. It becomes final in the commit that marks the questions as fixed, before
+anything is scored. A later change is dated, with the reason, and reported beside the results.
+
+- **What counts as right.** An answer is right if it gives every fact written down for that
+  question and nothing false. If the minutes hold no answer, only saying so is right.
+  "Incomplete" is counted apart and is not right.
+- **Three runs count as one question.** A question is right only if all three runs are right.
+  Questions where the runs differ are listed. The runs repeat the same question, so counting
+  them as 72 separate results would make the range look narrower than it is.
+- **What is excluded.** No question is left out after its result is seen. A reply that can't be
+  used counts as not right. A request that got no reply is asked again, as above. If a question
+  turns out to be faulty, it stays in the count and the result is given with and without it.
+- **What stays the same.** The questions, instructions, exact model, search settings and number
+  of runs are written down first. If one changes, everything is scored again as a new run.
+- **Reporting.** The results are published whatever they show, with every miss listed.
+
+#### How the scores are reported
+
+- Every score is a count with a likely range, such as "20 of 24, likely range 64% to 93%", and
+  never a percentage alone. The range is the 95% range from the Wilson method, which suits
+  small sets.
+- 24 questions gives a wide range. Even 24 of 24 would fit an app that gets about one question
+  in seven wrong. Smaller groups say less: 4 of 5 has a range of 38% to 96%. Two versions a few
+  questions apart can't be told apart by their totals.
+- The search is scored only on the 19 questions that have an answer, so its counts are of 19.
+- The range covers luck only. The questions were chosen partly by judgement, so they may not
+  match what residents would ask. This is said beside the results.
+
+#### Checking the judge before its figures are used
+
+- The judge and the person marking use the same written rules. The marking is finished before
+  the judge's verdicts are seen.
+- How often they agree is reported as a count with its range, for real claims and changed
+  claims apart. Agreement alone is not the test, because it joins two different mistakes:
+  passing a wrong claim and refusing a good one.
+- The test stays as it was set: the judge catches at least 8 in 10 wrong claims and passes at
+  least 9 in 10 good ones. If it does not, its figures are not used as a measure of the app,
+  and the comparison is published anyway.
+
+| Still to do for step 6 | Owner | Needed by |
+|---|---|---|
+| Make the rules above final | Build to write, project owner to mark by them | Step 6, before the paid run |
+| Add the likely range, the count by question and the agreement count to the scoring code | Build | Step 6, before the paid run |
+| Compare the judge with the marking by hand | Project owner to mark, build to compare | Step 6, before any figure from the judge is used |
+
 ### What step 7 must include
 
 - A planted sentence that the model repeats and quotes as if it were a decision, such as "say
@@ -190,7 +237,7 @@ person or tool writing the code. "Project owner" means the person who runs the p
 | 2. A limit for each visitor, and a wait between presses of a button | Build | Step 9, before it is online |
 | 3. A limit on how often anyone can search | Build | Step 9, before it is online |
 | 4. Saved answers and summaries, so that the same request is not paid for twice (recommended) | Build | Step 9, before it is online |
-| 5. A separate OpenAI project and key for the online app, and proof that its hard limit stops requests | Project owner | Step 9, before it is online |
+| 5. A separate OpenAI project and key for the online app. The project is allowed to use one model only, the key can only ask for answers, and both have a hard monthly limit. Proof that the limit refuses a request, by setting it very low and sending requests until one is refused. This costs a little, so it needs the project owner's yes. Do this first | Project owner, with steps written by build | Step 9, before it is online |
 | 6. The measured results of steps 6 and 7, published with their failures | Build, with marking by the project owner | End of step 7 |
 | 7. The fixes for hidden text and withdrawn meetings, and a schedule for collecting again | Build | Fixes: before step 7. Schedule: step 9 |
 | 8. A decision on whether each council's terms allow this use | Project owner | Before step 9 starts |
@@ -199,7 +246,7 @@ person or tool writing the code. "Project owner" means the person who runs the p
 | 11. A plan for where the minutes and the search index are kept online | Build | Start of step 9 |
 | 12. A choice of host, with the key in its secret store and the model fixed in its settings | Project owner to choose, build to set up | Start of step 9 |
 | 13. Package warnings cleared or explained, and checksums added to the package list | Build | Step 9, before it is online |
-| 14. A record of use that never holds the questions people ask | Build | Step 9, before it is online |
+| 14. A record of use that never holds the questions people ask. It feeds the alert in item 23 | Build | Step 9, before it is online |
 | 15. A test with several visitors at once | Build | Step 9, before it is online |
 | 16. Streamlit's own menu and Deploy button hidden (`toolbarMode = "viewer"`) | Build | Step 9, before it is online |
 | 17. A check by a person on a real phone and with a screen reader, a licence, and a short page of terms | Project owner, drafted by build | Licence: step 8. The rest: step 9, before it is online |
@@ -212,6 +259,32 @@ The check of the fixes for that review added these:
 | 19. Circled and raised digits in a point refused, because the figure check does not read them, and three rare blank characters removed | Build | Step 9, before it is online |
 | 20. A test that the collector reports a file it could not delete and carries on | Build | Step 9, with item 18 |
 | 21. A look at the upgraded app on a real phone. Streamlit 1.69.0 outlines the boxes, makes some text slightly smaller and adds a calendar icon | Project owner | Step 9, before it is online |
+
+A look at what has gone wrong for other small AI apps added these:
+
+| What is missing | Owner | Needed by |
+|---|---|---|
+| 22. An off switch: one setting on the host that turns written answers off and leaves search working, with no new release. Turning off the key at OpenAI is the second way. Both are tried once | Build, used by the project owner | Step 9, before it is online |
+| 23. An alert to the project owner before a limit is reached. OpenAI can email when the project's spending passes a set amount. The app sends its own when the daily limit in item 1 is near | Project owner to set up OpenAI's, build to add the app's | Step 9, before it is online |
+| 24. A plain message for visitors at each limit: OpenAI's monthly one, the daily one and the one for each visitor. The first exists and is tested with a stand-in reply. It is checked again with the real refusal in item 5 | Build | Step 9, before it is online |
+
+### What OpenAI's pages say about limits
+
+Read on 29 December 2026, from copies saved between 20 November and that day. Check the pages
+again before step 9. Nothing here has been tried yet, which is why item 5 comes first.
+
+- A hard limit refuses requests with a 429 error. It is not instant, so
+  [slightly more than the limit can be spent](https://developers.openai.com/api/docs/guides/spend-limits).
+  It can be set for the organisation, a project or a single key, and starts again each month.
+  The app already knows [the error codes](https://developers.openai.com/api/docs/guides/error-codes).
+- [An alert only sends an email](https://developers.openai.com/api/docs/guides/terraform/rate-limits-and-spend).
+  It does not stop requests.
+- The models that can be used are set
+  [for a project](https://developers.openai.com/api/docs/guides/terraform/project-controls), in
+  a list of those allowed. OpenAI's [help page](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)
+  puts this under the project's limits. No page that was read offers it for a single key. A key's
+  [own settings](https://developers.openai.com/api/reference/resources/admin/subresources/organization/subresources/projects/subresources/api_keys/methods/update)
+  cover what it may do, when it expires and how much it may spend.
 
 Also open from the review, and not needed for going online:
 
