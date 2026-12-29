@@ -7,6 +7,7 @@ or key and cost nothing. Only the first two tests read the real question file.
 import json
 from collections import Counter
 from collections.abc import Iterator
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,7 @@ import pytest
 import config
 from modules import answers, live_check, search
 from scoring import __main__ as command
-from scoring import answer_scores, budget, judge, questions, results, seal, search_scores
+from scoring import answer_scores, budget, draw, judge, questions, results, seal, search_scores
 from scoring.answer_scores import GIVEN, SEARCHED
 from scoring.budget import LimitedModel, StopScoringError
 from scoring.questions import Fact, Question, QuestionSet
@@ -69,6 +70,7 @@ class StandIn:
         self.tokens = tokens
         self.sent: list[dict[str, Any]] = []
         self.input_tokens = self.output_tokens = 0
+        self.replied_as = "stand-in-1"
 
     def ask(self, instructions: str, content: dict[str, Any], schema: answers.Schema) -> object:
         """Return the next set reply, or raise it if it is an error."""
@@ -186,6 +188,20 @@ def test_missing_items_and_other_councils_items_are_reported() -> None:
 def test_item_number_used_twice_is_refused() -> None:
     with pytest.raises(ValueError, match="number 11"):
         questions.by_item_id([LIBRARY, LIBRARY])
+
+
+def test_random_draw_can_be_repeated_and_leaves_out_routine_and_short_items() -> None:
+    long = "The Cabinet agreed the plan. " * 16
+    records = [make_record(number, f"Plan {number}", long) for number in range(1, 21)]
+    records += [
+        make_record(21, "Apologies for Absence", long),
+        make_record(22, "Short Item", "word " * 79),
+        make_record(23, "Park", long, council="Wolverhampton"),
+    ]
+    drawn = [record["item_id"] for record in draw.draw_items(records, "Sandwell")]
+    assert drawn == [20, 5, 17, 15, 2, 9, 4]
+    assert not draw.could_be_drawn(records[20]) and not draw.could_be_drawn(records[21])
+    assert [r["item_id"] for r in draw.draw_items(records, "Wolverhampton")] == [23]
 
 
 # Scoring the search
@@ -355,6 +371,25 @@ def test_reply_that_cannot_be_used_is_paid_for_and_is_not_a_reason_to_stop(tmp_p
     assert spent == pytest.approx(budget.cost("gpt-6-luna", 1000, 100))
 
 
+def test_request_that_is_too_long_costs_nothing_and_does_not_stop_the_run(tmp_path: Path) -> None:
+    stand_in = StandIn("a")
+    model = limited(tmp_path, stand_in)
+    minutes = {"long": "x" * answers.MAX_CONTENT_CHARACTERS, "short": "x"}
+    requests = {
+        name: partial(lambda text: {"reply": model.ask("", {"minutes": text}, {})}, text)
+        for name, text in minutes.items()
+    }
+    saved = results.SavedResults(tmp_path / "answers.json", {})
+    answer_scores.run_requests(requests, saved, model)
+    assert "too long" in saved.entries["long"]["error"]
+    assert "model" not in saved.entries["long"]
+    assert saved.entries["short"]["reply"] == "a"
+    assert saved.entries["short"]["model"] == "stand-in-1"
+    assert len(stand_in.sent) == 1
+    spent = budget.read_spending(tmp_path / "spending.json")
+    assert spent == pytest.approx(budget.cost("gpt-6-luna", 1000, 100))
+
+
 @pytest.mark.parametrize("dollars", ["-1", "NaN"])
 def test_impossible_total_is_refused(tmp_path: Path, dollars: str) -> None:
     (tmp_path / "spending.json").write_text(f'{{"dollars": {dollars}}}')
@@ -381,7 +416,11 @@ def test_run_keeps_errors_carries_on_and_can_be_continued(tmp_path: Path) -> Non
 
     saved = results.SavedResults(path, {})
     assert list(saved.entries) == ["a", "b"]
-    assert saved.entries["a"] == {"reply": "first", "tokens": [1000, 100]}
+    assert saved.entries["a"] == {
+        "reply": "first",
+        "tokens": [1000, 100],
+        "model": "stand-in-1",
+    }
     assert "Cut off." in saved.entries["b"]["error"]
 
     model.replies = ["third", "fourth"]
@@ -693,6 +732,14 @@ def test_answers_to_other_questions_or_minutes_are_not_used(
     assert "different questions" in capsys.readouterr().out
     assert command.main(["answers"]) == 1
     assert "different model and questions and minutes and instructions" in capsys.readouterr().out
+
+
+def test_draw_command_lists_the_items_drawn(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(draw, "FEWEST_WORDS", 1)
+    assert command.main(["draw"]) == 0
+    assert "Wolverhampton: item 13, 2022-06-22, Park" in capsys.readouterr().out
 
 
 def test_search_command_scores_all_three_ways(

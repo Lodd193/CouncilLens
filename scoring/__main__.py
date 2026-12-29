@@ -1,6 +1,6 @@
 """Run the scoring from the project folder. README.md gives the commands.
 
-"check" and "search" are free and send nothing anywhere. "answers" and "judge" send minutes
+"check", "draw" and "search" are free and send nothing anywhere. "answers" and "judge" send minutes
 to the AI model and cost money, up to the limit in scoring/budget.py. "report" and "compare"
 only read what has been saved.
 """
@@ -16,7 +16,7 @@ import config
 from modules import answers
 from modules.records import Record
 from modules.search import SearchIndex, load_records
-from scoring import answer_scores, judge, seal, search_scores
+from scoring import answer_scores, draw, judge, seal, search_scores
 from scoring.budget import LIMIT_DOLLARS, LimitedModel, StopScoringError, read_spending
 from scoring.questions import (
     FIXED,
@@ -95,6 +95,16 @@ def check() -> list[str]:
         f"Questions: {questions.fingerprint}",
         f"The {len(set(cited))} agenda items they cite: {minutes_fingerprint(records, cited)}",
         f"All {len(records)} saved agenda items: {minutes_fingerprint(records)}",
+    ]
+
+
+def show_draw() -> list[str]:
+    """Repeat the random draw behind the first nine questions, and return the items drawn."""
+    records = load_records()
+    return [
+        f"{council}: item {record['item_id']}, {record['meeting_date']}, {record['item_title']}"
+        for council in sorted({record["council"] for record in records})
+        for record in draw.draw_items(records, council)
     ]
 
 
@@ -182,6 +192,7 @@ def read_command(arguments: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="python -m scoring", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="check the questions against the saved minutes")
+    commands.add_parser("draw", help="repeat the random draw behind the first nine questions")
     commands.add_parser("search", help="score the search")
     ask = commands.add_parser("answers", help="ask the questions (costs money)")
     ask.add_argument("--model", default=config.LLM_MODEL)
@@ -202,6 +213,7 @@ def main(arguments: list[str] | None = None) -> int:
     options = read_command(arguments)
     commands: dict[str, Callable[[], list[str]]] = {
         "check": check,
+        "draw": show_draw,
         "search": score_search,
         "answers": lambda: ask_answers(options.model),
         "report": report_answers,

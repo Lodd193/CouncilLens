@@ -43,6 +43,7 @@ class StandIn:
         self.replies = list(replies)
         self.sent: list[tuple[str, dict[str, Any]]] = []
         self.input_tokens = self.output_tokens = 0
+        self.replied_as = "stand-in-1"
 
     def ask(self, instructions: str, content: dict[str, Any], schema: answers.Schema) -> object:
         """Return the next set reply, or raise it if it is an error."""
@@ -126,6 +127,15 @@ def test_claim_says_if_its_figures_are_outside_the_words_shown(text: str, expect
 
 def test_real_quote_from_the_wrong_item_fails() -> None:
     assert ask(claim(item=2)).claims == []
+
+
+def test_unseen_characters_are_taken_out_of_a_point_before_it_is_checked() -> None:
+    hidden = "\u200b"
+    good = claim(text=f"The li{hidden}brary will open.", quote=f"the library will{hidden} open on")
+    address = claim(text=f"See www{hidden}.false.example")
+    answer = ask(good, address)
+    assert [c.text for c in answer.claims] == ["The library will open."]
+    assert "address" in answer.removed[0][1]
 
 
 # When there is no answer
@@ -337,6 +347,12 @@ def test_request_to_openai() -> None:
     assert (model.input_tokens, model.output_tokens) == (120, 30)
 
 
+def test_exact_version_of_the_model_is_kept() -> None:
+    model = make_model(body={**reply_body(), "model": "test-model-2026-12-01"})
+    send(model)
+    assert model.replied_as == "test-model-2026-12-01"
+
+
 def test_requests_stop_waiting_and_are_not_paid_for_twice(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(config, "OPENAI_API_KEY", "stand-in")
     client = answers.Model().client
@@ -497,6 +513,25 @@ def test_app_shows_text_from_the_model_as_plain_text_only(
     assert not any("Bold" in part.value for part in formatted)
 
 
+def test_app_shows_the_councils_words_as_plain_text_only(
+    app: AppTest, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sentence = "**Bold** [link](x) :red[words] were in the minutes"
+    record = make_record(1, "Example", sentence, decision="**Bold** decision.")
+    monkeypatch.setattr(search.SearchIndex, "search", lambda *_, **__: [record])
+    use(monkeypatch, {"answered": True, "claims": [claim(text="A point.", quote=sentence)]})
+    ask_in_app(app)
+    # The passage, then the minutes and the decision beside the point and in the list below it.
+    plain = [part.value for part in app.text if "Bold" in part.value]
+    assert plain == [f"“{sentence}”", *[sentence, "**Bold** decision."] * 2]
+    formatted = [*app.markdown, *app.caption, *app.info, *app.warning, *app.subheader]
+    assert not any("Bold" in part.value for part in formatted)
+
+
+def test_app_limits_the_length_of_a_question(app: AppTest) -> None:
+    assert app.text_input[0].max_chars == 500
+
+
 def test_app_warns_that_the_checks_have_limits(
     app: AppTest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -595,6 +630,7 @@ def test_streamlit_is_told_to_hide_error_details() -> None:
         Path(APP_FILE).with_name(".streamlit").joinpath("config.toml").read_text("utf-8")
     )
     assert settings["client"]["showErrorDetails"] == "none"
+    assert settings["browser"]["gatherUsageStats"] is False
 
 
 @pytest.mark.parametrize("key", ["", "your_key_here"])
@@ -676,6 +712,7 @@ def test_live_check_records_every_check_even_after_an_error(
     saved = json.loads((project / "data" / "live_check_test-model.json").read_text("utf-8"))
     outcomes = [result["outcome"] for result in saved["results"]]
     assert len(outcomes) == 12
+    assert saved["replied_as"] == "stand-in-1"
     assert outcomes[0].startswith("FAILED")
     assert outcomes[1] == "said there is no answer, but one exists"
     assert outcomes[9] == "said there is no answer"

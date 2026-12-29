@@ -6,11 +6,27 @@ Run before every release:
 
 ```bash
 pip install -r requirements-dev.txt
-pip-audit -r requirements.txt
+pip-audit -r requirements-dev.txt
 ```
 
 `constraints.txt` fixes the version of every package, including those that other packages bring
 with them.
+
+## Text from the councils
+
+The collector keeps only what a reader could see on the council's page. It leaves out:
+
+- comments, scripts, styles, and parts marked as hidden or given no size
+- characters that take up no space, which can split a word or carry a hidden message
+
+Wide, narrow and styled letters and digits are changed to ordinary ones, so that a disguised
+date or figure can be checked. The usual method for this, Unicode's NFKC form, is not used in
+full because it changes figures: "5½%" becomes "51⁄2%". Fractions, raised digits and "…" are
+kept as published. The summary of each run counts what was left out. The points that the AI
+model writes are cleaned in the same way before they are checked.
+
+It cannot find text hidden by a page's separate style sheet, or by its colour, such as white
+letters on white. That text is saved as minutes.
 
 ## The AI model
 
@@ -48,12 +64,15 @@ fourth of May". Step 6 measures how often points are wrong. The tests in
   whether it has been set, so `modules.live_check` prints a reminder before it sends anything.
 - Each press of a button sends one request, or two for a meeting with missing summaries.
   Requests are never repeated automatically after an error. Each is limited to 400,000
-  characters sent and 32,000 tokens returned.
+  characters sent and 32,000 tokens returned. A longer request is refused before it is sent.
 - A daily limit on questions comes in step 9, before the app goes online.
 
 ## Accepted risks
 
-### chromadb 1.5.9 — PYSEC-2026-311 (not reachable)
+On 29 December 2026 `pip-audit` reported nine known problems in three packages. None has a
+fixed version.
+
+### chromadb 1.5.9: four problems (not reachable)
 
 `pip-audit` reports a pre-authentication code-injection vulnerability in ChromaDB's
 **server HTTP API** (`/api/v2/.../collections` with `trust_remote_code=true`).
@@ -72,15 +91,16 @@ Checked again on 29 December 2026: `pip-audit` now also reports PYSEC-2026-3813,
 **Review trigger:** re-evaluate if the app ever switches to `HttpClient`/server mode,
 or when a patched ChromaDB release ships (upgrade immediately at that point).
 
-### pillow 12.3.0 and orjson 3.13.0 (not used directly)
+### orjson 3.13.0: four problems (not used directly)
 
-Streamlit and ChromaDB install these packages. On 29 December 2026 `pip-audit` reported 43
-issues in pillow, most of them fixed in 13.0.0, and 4 in orjson with no fix listed.
+PYSEC-2026-4403, 4404, 4405 and 4406. ChromaDB installs this package. CouncilLens does not call
+it, and a trial of building and searching the index made no calls to it.
 
-**Why this is accepted for now:**
+### pillow 13.0.0: one problem (not used directly)
 
-- CouncilLens never opens images, which is what pillow is for.
-- CouncilLens does not call orjson itself.
-- Streamlit 1.57.0 does not allow pillow 13.
+GHSA-rr9w-vmjp-9cg9, also listed as CVE-2026-137940. Streamlit installs this package, which is
+for opening images. CouncilLens never opens one. Moving to Streamlit 1.69.0 allowed pillow 13,
+which fixed 42 other problems.
 
-**Review trigger:** before the app goes online in step 9, or when Streamlit allows pillow 13.
+**Review trigger for both:** when a fixed version is released, and before the app goes online
+in step 9.

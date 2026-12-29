@@ -207,7 +207,12 @@ def main(arguments: list[str] | None = None) -> int:
     path = DATA_DIR / f"live_check_{options.model}.json"
     path.write_text(
         json.dumps(
-            {"model": options.model, "date": date.today().isoformat(), "results": results},
+            {
+                "model": options.model,
+                "replied_as": model.replied_as,
+                "date": date.today().isoformat(),
+                "results": results,
+            },
             indent=2,
             ensure_ascii=False,
         ),

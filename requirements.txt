@@ -1,6 +1,6 @@
 # constraints.txt pins every other package that these ones bring with them.
 -c constraints.txt
-streamlit==1.57.0
+streamlit==1.69.0
 openai==3.76.1
 httpx2==2.18.4
 chromadb==1.5.9

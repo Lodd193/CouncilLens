@@ -139,6 +139,17 @@ def test_decision_can_be_searched(index: search.SearchIndex) -> None:
     assert titles(index.search('"5,000"')) == ["Example Library Repairs"]
 
 
+def test_item_with_a_decision_but_no_minutes_can_be_searched(project: Path) -> None:
+    only = make_record(5, "Bridge", "", decision="That the bridge be painted.")
+    save(project / "data", "sandwell", [*SANDWELL, only])
+    search.build_index()
+    assert titles(search_once('"bridge be painted"')) == ["Bridge"]
+
+
+def test_chromadb_does_not_send_usage_statistics(index: search.SearchIndex) -> None:
+    assert index.client.get_settings().anonymized_telemetry is False
+
+
 def test_items_without_text_are_left_out(index: search.SearchIndex) -> None:
     assert "Private Contract" not in titles(index.search("private contract"))
 
@@ -235,6 +246,14 @@ def test_rebuild_command_without_minutes(
     monkeypatch.chdir(tmp_path)
     assert rebuild.main(["--saved"]) == 1
     assert "no saved minutes" in capsys.readouterr().out
+
+
+def test_rebuild_command_explains_a_problem_with_the_files(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(search, "build_index", Mock(side_effect=PermissionError("in use")))
+    assert rebuild.main(["--saved"]) == 1
+    assert "Could not build the index: in use" in capsys.readouterr().out
 
 
 # The app

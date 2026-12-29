@@ -28,7 +28,8 @@ The app has five parts, and only the last one uses a language model.
 1. **Settings** (`councils.json`). Lists each council, its web address and its
    committee numbers.
 2. **Collector** (`modules/collector.py`). Asks the feed for meetings, skips those that
-   are cancelled, in the future or without minutes, and saves the rest.
+   are cancelled, in the future or without minutes, and saves the rest. It deletes a saved
+   meeting that the council no longer lists, and leaves out text that a reader could not see.
 3. **Store** (`data/`). Holds one file per meeting, with one record per agenda item.
 4. **Search** (`modules/search.py`). Finds the agenda items closest to a question, with
    filters for council, committee and date. It combines word search (SQLite) with meaning
@@ -68,7 +69,9 @@ It takes about 20 minutes: four for Sandwell and the rest for Wolverhampton, who
 answers more slowly. It also pauses between requests to avoid straining the councils'
 websites. It ends with a summary of the meetings saved, skipped and failed,
 and the number of agenda items with empty minutes. Running it again updates the saved
-files. If a meeting fails, any copy from an earlier run is kept.
+files. If a meeting fails, any copy from an earlier run is kept. If the council has taken a
+meeting off its list, the saved copy is deleted and named in the summary. Nothing is deleted
+if the list can't be read or is empty. The summary also counts any hidden text left out.
 
 The saved minutes are not in this repository. That will be decided once the councils'
 terms for reusing them have been checked.
@@ -149,7 +152,7 @@ agenda item, five by several meetings, five where a later meeting changed or con
 earlier one, and five with no answer. To start the first
 nine, a random draw (Python's `random.Random`, started from "step 6 Sandwell" and "step 6
 Wolverhampton") took seven agenda items from each council, leaving out routine items and any
-under 80 words. Nine of the 14 were then chosen by judgement, because they held a fact that a
+under 80 words. `python -m scoring draw` repeats it. Nine of the 14 were then chosen by judgement, because they held a fact that a
 resident might ask about. None was written with the help of the app's search. A second reader checks them
 against the minutes, and the search is not tuned, or tried on them, until they are fixed.
 
@@ -172,8 +175,45 @@ against the minutes, and the search is not tuned, or tried on them, until they a
   that the library has closed for good". The quote check cannot stop this one, because the
   sentence is in the minutes.
 
+- Text hidden in ways the collector does not look for, such as white letters on a white page.
+
+## Needed before the app goes online
+
+A review of the whole project in December 2026 listed what is missing. "Build" means the
+person or tool writing the code. "Project owner" means the person who runs the project.
+
+| What is missing | Owner | Needed by |
+|---|---|---|
+| 1. A daily spending limit in the app, with the count kept in a file | Build | Step 9, before it is online |
+| 2. A limit for each visitor, and a wait between presses of a button | Build | Step 9, before it is online |
+| 3. A limit on how often anyone can search | Build | Step 9, before it is online |
+| 4. Saved answers and summaries, so that the same request is not paid for twice (recommended) | Build | Step 9, before it is online |
+| 5. A separate OpenAI project and key for the online app, and proof that its hard limit stops requests | Project owner | Step 9, before it is online |
+| 6. The measured results of steps 6 and 7, published with their failures | Build, with marking by the project owner | End of step 7 |
+| 7. The fixes for hidden text and withdrawn meetings, and a schedule for collecting again | Build | Fixes: before step 7. Schedule: step 9 |
+| 8. A decision on whether each council's terms allow this use | Project owner | Before step 9 starts |
+| 9. A privacy page, and a written record of why it is fair to process the names in the minutes | Project owner, drafted by build | Before step 9 starts |
+| 10. A way to report a wrong answer or ask for something to be removed | Project owner to choose, build to add | Step 9, before it is online |
+| 11. A plan for where the minutes and the search index are kept online | Build | Start of step 9 |
+| 12. A choice of host, with the key in its secret store and the model fixed in its settings | Project owner to choose, build to set up | Start of step 9 |
+| 13. Package warnings cleared or explained, and checksums added to the package list | Build | Step 9, before it is online |
+| 14. A record of use that never holds the questions people ask | Build | Step 9, before it is online |
+| 15. A test with several visitors at once | Build | Step 9, before it is online |
+| 16. Streamlit's own menu and Deploy button hidden (`toolbarMode = "viewer"`) | Build | Step 9, before it is online |
+| 17. A check by a person on a real phone and with a screen reader, a licence, and a short page of terms | Project owner, drafted by build | Licence: step 8. The rest: step 9, before it is online |
+
+Also open from the review, and not needed for going online:
+
+- When more councils are added after step 6: read the feed with a safer XML reader
+  (`defusedxml`), and refuse replies over a set size.
+- Five council PDF files from July are still in the repository's history. The decision on the
+  councils' terms (item 8) covers them too. If the answer is no, the history needs cleaning.
+- Running the tests automatically on each push is left for a later review.
+
 ## Known gaps
 
+- If a council or committee is taken out of `councils.json`, its saved minutes stay in `data/`
+  and in the search. Delete its folder by hand, then rebuild the search.
 - For six Sandwell Cabinet meetings, from 16 October 2024 to 12 March 2025, the feed has
   decisions but no minutes. The collector skips them and lists them in its summary.
 - Agenda items discussed in private have a title but no minutes, so search leaves them out.
@@ -199,7 +239,8 @@ against the minutes, and the search is not tuned, or tried on them, until they a
 - Where the app will run: Azure Container Apps or Streamlit's free hosting.
 - Whether each council's terms allow its minutes to be copied, republished and used
   with an AI model. Both councils' sites say no to training AI models, and do not mention
-  using their text to answer questions. This must be settled before step 9.
+  using their text to answer questions. This must be settled before step 9. If a council changes its
+  terms or asks for its minutes to be removed, they come out of the app.
 
 ## Care with the content
 

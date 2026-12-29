@@ -19,6 +19,7 @@ from openai.types.responses import Response
 
 import config
 from modules import checks
+from modules.plain_text import visible_text
 from modules.records import Record
 from modules.search import item_text
 
@@ -128,6 +129,7 @@ class LanguageModel(Protocol):
 
     input_tokens: int
     output_tokens: int
+    replied_as: str  # the exact version that sent the last reply, or empty before the first
 
     def ask(self, instructions: str, content: dict[str, Any], schema: Schema) -> object:
         """Return the reply, which should follow the schema but is not trusted to."""
@@ -151,6 +153,14 @@ def explain(code: str | None, kind: str | None = None) -> str:
     return "The AI model returned an error. Please try again later."
 
 
+def write_message(content: dict[str, Any]) -> str:
+    """Return the content as JSON, or raise AnswerError if it is too long to send."""
+    message = json.dumps(content, ensure_ascii=False)
+    if len(message) > MAX_CONTENT_CHARACTERS:
+        raise AnswerError("These minutes are too long to send to the AI model.")
+    return message
+
+
 class Model:
     """Sends requests to the AI model and counts the tokens used."""
 
@@ -162,6 +172,7 @@ class Model:
         )
         self.input_tokens = 0
         self.output_tokens = 0
+        self.replied_as = ""
 
     def ask(self, instructions: str, content: dict[str, Any], schema: Schema) -> object:
         """Return the model's reply, read from JSON.
@@ -171,9 +182,7 @@ class Model:
         no tools, so all it can do is return text. With store set to False, OpenAI does not
         save the reply for later use, though it can keep safety logs for up to 30 days.
         """
-        message = json.dumps(content, ensure_ascii=False)
-        if len(message) > MAX_CONTENT_CHARACTERS:
-            raise AnswerError("These minutes are too long to send to the AI model.")
+        message = write_message(content)
         try:
             reply = self.client.responses.create(
                 model=self.name,
@@ -201,6 +210,7 @@ class Model:
                 reason = "The AI model is busy. Please try again in a minute."
             raise AnswerError(reason) from error
 
+        self.replied_as = reply.model
         if reply.usage:
             self.input_tokens += reply.usage.input_tokens
             self.output_tokens += reply.usage.output_tokens
@@ -262,6 +272,8 @@ def check_entry(
     record = numbered.get(number)
     if record is None:
         return "it points to an item that was not sent"
+    # The minutes were cleaned in the same way when they were collected.
+    quote, text = visible_text(quote), visible_text(text)
     passage = checks.find_passage(quote, record)
     if passage is None:
         return "its quote is not in the minutes, or is too short or too long"

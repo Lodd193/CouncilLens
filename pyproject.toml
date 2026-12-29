@@ -6,8 +6,9 @@ target-version = "py311"
 extend-exclude = ["docs"] # Plans from July, kept as a record.
 
 [tool.ruff.lint]
-# These are added to ruff's own list: type hints, docstrings, bugs, import order and newer syntax.
-extend-select = ["ANN", "B", "D", "I", "UP"]
+# These are added to ruff's own list: type hints, docstrings, bugs, import order, unused markers
+# that switch a rule off, and newer syntax.
+extend-select = ["ANN", "B", "D", "I", "RUF100", "UP"]
 ignore = [
     "D107", # The docstring of a class already says what it needs to be created.
 ]

@@ -79,6 +79,7 @@ class LimitedModel:
             raise ValueError(f"the price of {name} is not known, so its cost cannot be limited")
         self.name, self.model, self.path, self.limit = name, model, path, limit
         self.input_tokens = self.output_tokens = 0
+        self.replied_as = ""
 
     def ask(self, instructions: str, content: dict[str, Any], schema: answers.Schema) -> object:
         """Send a request, or raise StopScoringError if it could go over the limit.
@@ -87,8 +88,10 @@ class LimitedModel:
         request would fail in the same way, and a failure like that says nothing about the
         model. A reply that can't be used is different: it is a result, and the run goes on.
         """
+        # A message that is too long raises an error here, so nothing is written down as spent.
+        message = answers.write_message(content)
         # A token is never less than one byte, so the bytes are the most it could be.
-        sent = instructions + json.dumps(content, ensure_ascii=False) + json.dumps(schema)
+        sent = instructions + message + json.dumps(schema)
         most = cost(self.name, len(sent.encode("utf-8")) + EXTRA_TOKENS, answers.MAX_REPLY_TOKENS)
         spent = read_spending(self.path)
         if spent + most > self.limit:
@@ -113,3 +116,4 @@ class LimitedModel:
                 save_spending(spent + cost(self.name, tokens_in, tokens_out), self.path)
                 self.input_tokens += tokens_in
                 self.output_tokens += tokens_out
+                self.replied_as = self.model.replied_as

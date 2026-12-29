@@ -8,6 +8,9 @@ The councils and committees to collect are listed in councils.json. Each meeting
 is saved as one JSON file, holding one record per agenda item, in:
 
     data/<council>/<committee>/<meeting id>.json
+
+If a council takes a meeting off its list, the saved copy is deleted. Text that a reader could
+not see on the council's page is left out, and counted in the summary.
 """
 
 import html
@@ -16,6 +19,7 @@ import re
 import sys
 import time
 import xml.etree.ElementTree as ET
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
@@ -26,6 +30,7 @@ from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
+from modules.plain_text import count_invisible, remove_hidden_parts, visible_text
 from modules.records import Record
 
 SETTINGS_FILE = Path("councils.json")
@@ -38,6 +43,8 @@ PAUSE_SECONDS = 1
 # Only cancelled meetings are skipped by status. A "Moved" meeting can still have
 # taken place: Sandwell Cabinet on 17 July 2024 is marked "Moved" and has full minutes.
 SKIPPED_STATUSES = {"Cancelled"}
+
+HIDDEN_PARTS, INVISIBLE = "hidden parts of a page", "invisible characters"
 
 BLOCK_TAGS = ["p", "div", "li", "tr", "table", "h1", "h2", "h3", "h4", "h5", "h6"]
 
@@ -68,6 +75,8 @@ class Totals:
     empty_items: int = 0
     skipped: list[tuple[str, str]] = field(default_factory=list)  # (reason, meeting)
     failed: list[tuple[str, str]] = field(default_factory=list)  # (meeting, error)
+    withdrawn: list[int] = field(default_factory=list)  # meetings no longer listed
+    left_out: Counter[str] = field(default_factory=Counter)  # text a reader could not see
 
 
 def make_session() -> requests.Session:
@@ -104,13 +113,18 @@ def clean_line(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
-def html_to_text(markup: str) -> str:
-    """Turn web formatting into plain text, with one line per paragraph or table row."""
+def html_to_text(markup: str, left_out: Counter[str]) -> str:
+    """Turn web formatting into plain text, with one line per paragraph or table row.
+
+    Anything that a reader could not see is left out, and added to the count.
+    """
     soup = BeautifulSoup(markup, "html.parser")
+    left_out[HIDDEN_PARTS] += remove_hidden_parts(soup)
+    left_out[INVISIBLE] += count_invisible(soup.get_text())
 
     # Line breaks in the source are only word wrap, so they become spaces.
     for node in soup.find_all(string=True):
-        node.replace_with(re.sub(r"\s+", " ", node))
+        node.replace_with(re.sub(r"\s+", " ", visible_text(node)))
 
     for cell in soup.find_all(["td", "th"]):
         cell.string = clean_line(cell.get_text(" ")) + " | "
@@ -124,8 +138,17 @@ def html_to_text(markup: str) -> str:
     return "\n".join(line for line in lines if line)
 
 
-def build_records(meeting: ET.Element, council: Council, committee: Committee) -> list[Record]:
-    """Return one record per agenda item for a meeting."""
+def read_title(item: ET.Element, left_out: Counter[str]) -> str:
+    """Return the title of an agenda item. It arrives escaped twice, such as "Leader&#39;s"."""
+    title = html.unescape(read_field(item, "agendaitemtitle"))
+    left_out[INVISIBLE] += count_invisible(title)
+    return clean_line(visible_text(title))
+
+
+def build_records(
+    meeting: ET.Element, council: Council, committee: Committee, left_out: Counter[str]
+) -> list[Record]:
+    """Return one record per agenda item for a meeting. Count any text that was left out."""
     meeting_id = int(read_field(meeting, "meetingid"))
     # The date also appears inside every agenda item. This one is the meeting's own.
     meeting_date = parse_date(read_field(meeting, "meetingdate")).isoformat()
@@ -137,10 +160,9 @@ def build_records(meeting: ET.Element, council: Council, committee: Committee) -
             "meeting_id": meeting_id,
             "meeting_date": meeting_date,
             "item_id": int(read_field(item, "agendaitemid")),
-            # Titles arrive escaped twice, for example "Leader&#39;s".
-            "item_title": clean_line(html.unescape(read_field(item, "agendaitemtitle"))),
-            "minutes_text": html_to_text(read_field(item, "minutesnonemptyhtmlbody")),
-            "decision_text": html_to_text(read_field(item, "decisionnonemptyhtmlbody")),
+            "item_title": read_title(item, left_out),
+            "minutes_text": html_to_text(read_field(item, "minutesnonemptyhtmlbody"), left_out),
+            "decision_text": html_to_text(read_field(item, "decisionnonemptyhtmlbody"), left_out),
             "source_url": f"{council['address']}/ieListDocuments.aspx?MId={meeting_id}",
         }
         for item in meeting.iterfind("agendaitems/agendaitem")
@@ -176,6 +198,7 @@ def read_meeting(
     meeting_id: int,
     listed_date: date,
     today: date,
+    left_out: Counter[str],
 ) -> tuple[list[Record], str | None]:
     """Fetch one meeting. Return its records, and the reason if it should be skipped."""
     time.sleep(PAUSE_SECONDS)
@@ -186,12 +209,27 @@ def read_meeting(
         raise ValueError("the meeting's date does not match the meeting list")
     # The status may have changed since the list was read.
     reason = reason_to_skip(read_field(meeting, "meetingstatus"), listed_date, today)
-    records = build_records(meeting, council, committee)
+    records = build_records(meeting, council, committee, left_out)
     if reason is None and not any(record["minutes_text"] for record in records):
         if read_field(meeting, "minutepublished") == "True":
             raise ValueError("the feed says minutes are published but sent none")
         reason = "no minutes"
     return records, reason
+
+
+def delete_withdrawn(folder: Path, meetings: list[ET.Element]) -> list[int]:
+    """Delete saved meetings that the council no longer lists, and return their numbers.
+
+    If any listed number can't be read, nothing is deleted, because it might be one of them.
+    """
+    listed = {read_field(meeting, "meetingid") for meeting in meetings}
+    if not all(number.isdecimal() for number in listed):
+        return []
+    saved = sorted(path for path in folder.glob("*.json") if path.stem.isdecimal())
+    withdrawn = [path for path in saved if path.stem not in listed]
+    for path in withdrawn:
+        path.unlink()
+    return [int(path.stem) for path in withdrawn]
 
 
 def collect_committee(
@@ -218,7 +256,7 @@ def collect_committee(
     meetings = list(listing.iter("meeting"))
     if not meetings:
         raise ValueError("the feed listed no meetings, so check the committee number")
-    totals = Totals(listed=len(meetings))
+    totals = Totals(listed=len(meetings), withdrawn=delete_withdrawn(folder, meetings))
 
     for listed in meetings:
         label = f"{read_field(listed, 'meetingdate')} (meeting {read_field(listed, 'meetingid')})"
@@ -231,7 +269,7 @@ def collect_committee(
             reason = reason_to_skip(read_field(listed, "meetingstatus"), listed_date, today)
             if reason is None:
                 records, reason = read_meeting(
-                    session, council, committee, meeting_id, listed_date, today
+                    session, council, committee, meeting_id, listed_date, today, totals.left_out
                 )
             if reason:
                 # Remove any copy saved before the meeting was cancelled or withdrawn.
@@ -270,23 +308,48 @@ def print_totals(totals: Totals) -> None:
     print(f"  Meetings failed:  {len(totals.failed)}")
     for label, error in totals.failed:
         print(f"    {label}: {error}")
+    print(f"  Meetings deleted: {len(totals.withdrawn)}")
+    for number in totals.withdrawn:
+        print(f"    meeting {number}: the council no longer lists it")
     print(f"  Agenda items saved: {totals.items}")
     print(f"  Agenda items with empty minutes: {totals.empty_items}")
+    for kind in (HIDDEN_PARTS, INVISIBLE):
+        print(f"  Left out, {kind}: {totals.left_out[kind]}")
+
+
+def read_settings(path: Path = SETTINGS_FILE) -> list[Council]:
+    """Return the councils to collect, or say what is missing from the settings file."""
+    try:
+        councils: list[Council] = json.loads(path.read_text(encoding="utf-8"))["councils"]
+        for council in councils:
+            date.fromisoformat(council["collect_from"])
+            _ = council["name"], council["address"]
+            _ = [(committee["name"], committee["id"]) for committee in council["committees"]]
+    except KeyError as error:
+        raise ValueError(f"{path} has no {error} where one is needed") from error
+    except (TypeError, ValueError) as error:
+        raise ValueError(f"{path} is not written correctly: {error}") from error
+    return councils
 
 
 def main() -> int:
     """Collect every committee in the settings file. Return 1 if anything failed."""
-    settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
+    try:
+        councils = read_settings()
+    except (OSError, ValueError) as error:
+        print(f"Could not read the settings: {error}")
+        return 1
     session = make_session()
     any_failed = False
 
-    for council in settings["councils"]:
+    for council in councils:
         for committee in council["committees"]:
             print(f"\nCollecting {council['name']} {committee['name']}")
             try:
                 totals = collect_committee(session, council, committee)
-            except (requests.RequestException, ET.ParseError, ValueError) as error:
-                print(f"  Could not read the meeting list: {error}")
+            except (OSError, ET.ParseError, ValueError) as error:
+                # OSError covers web request errors, and problems deleting a file.
+                print(f"  Could not collect this committee: {error}")
                 any_failed = True
                 continue
             print_totals(totals)

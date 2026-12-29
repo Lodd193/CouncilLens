@@ -19,7 +19,7 @@ AI tools helped to build this project.
 
 ## Set it up
 
-These commands are for Linux or macOS. Run them one at a time.
+These commands are for Linux or macOS. Windows has not been tried. Run them one at a time.
 
 1. Download the project:
 
@@ -137,6 +137,10 @@ have, without collecting them again:
 python -m modules.rebuild --saved
 ```
 
+If a council takes a meeting off its list, the saved copy is deleted on the next run. The
+summary names it. If you take a council out of `councils.json`, delete its folder in `data/`
+yourself.
+
 ## How the search works
 
 Each question is searched in two ways, and the results are combined.
@@ -187,7 +191,7 @@ Their settings are in `pyproject.toml`. Every package is fixed to one version, l
 
 `PLAN.md` explains how the project is tested, and `scoring/questions.json` holds the test
 questions. They are a draft, so nothing has been scored yet. This checks them against the
-minutes saved on your computer. It is free and sends nothing anywhere:
+minutes saved on your computer, so collect those first. It is free and sends nothing anywhere:
 
 ```bash
 python -m scoring check

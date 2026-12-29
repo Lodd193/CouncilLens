@@ -162,3 +162,8 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Had both reviewed. The reviewer broke the code in 70 ways and the tests missed 11. They found that an answer to a question with no answer could be marked right, and that a lost connection would have spoiled the results. They also found that one question had an incomplete list of items
 - Fixed what the review found, then broke the code on purpose again, including the faults that were missed. All were caught
 - Found that OpenAI charges a quarter more for text it keeps a copy of, which it does by default. The spending limit now allows for it
+- Had the whole project reviewed. The reviewer broke the code in 39 ways and the tests missed 13. They also found that text hidden in a council's page would be saved as minutes, that a meeting taken off a council's list stayed in the search, and that one request that was too long stopped every scoring run
+- Fixed all of these, then broke the code on purpose in 60 ways, including the 13 that were missed. The first run missed three: two tests were added, and the third showed that a line was not needed, so it was removed
+- Moved to Streamlit 1.69.0, pillow 13.0.0 and pyarrow 26.0.1. Known problems in the installed packages fell from 52 to nine, none of which has a fix. Looked at both pages of the app at computer and phone width, with a stand-in for the AI model
+- Listed in `PLAN.md` the 17 things that are missing before the app goes online
+- Collected both councils again with the new collector. All 1,707 items are the same as before, no meeting was deleted, and no hidden text or unseen characters were found

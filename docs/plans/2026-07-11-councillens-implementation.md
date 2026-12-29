@@ -1,7 +1,5 @@
 # CouncilLens Implementation Plan
 
-> **For Claude:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
-
 **Goal:** Build a Streamlit RAG app over published council meeting minutes with Q&A and structured extraction modes.
 
 **Architecture:** A standalone ingestion script scrapes a council's ModernGov website, downloads minutes PDFs, extracts text with pdfplumber, chunks it, embeds with Voyage AI, and stores in ChromaDB. The Streamlit app has two modes: Q&A (retrieve relevant chunks, answer with citations) and Extraction (structured decisions/actions/topics per meeting).

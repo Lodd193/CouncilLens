@@ -28,7 +28,7 @@ def main(arguments: list[str] | None = None) -> int:
     print("\nBuilding the search index")
     try:
         totals = search.build_index()
-    except ValueError as error:
+    except (OSError, ValueError) as error:
         print(f"  Could not build the index: {error}")
         return 1
     print(f"  Ready: {totals['items']} agenda items can be searched")

@@ -129,6 +129,8 @@ def run_requests(
         except answers.AnswerError as error:
             entry = {"error": f"{error} ({error.detail()})"}
         entry["tokens"] = [model.input_tokens - before[0], model.output_tokens - before[1]]
+        if model.input_tokens > before[0]:
+            entry["model"] = model.replied_as
         results.add(name, entry)
         print(f"  {name}: {'error' if 'error' in entry else 'done'}")
 
