@@ -5,7 +5,8 @@ asked once more with the right agenda items handed over, which shows what the mo
 when the search is not to blame. Three whole meetings are summarised as well.
 
 Code can tell when the app gave no answer. Whether an answer is right is marked by hand,
-against facts written down beforehand, and the marks are read from a file.
+against facts written down beforehand, and the marks are read from a file. An answer to a
+question that the minutes don't answer is always wrong, whatever its mark says.
 """
 
 from collections import Counter
@@ -29,7 +30,8 @@ SEARCH_MISSED = "wrong 'no answer': the search missed evidence"
 MODEL_MISSED = "wrong 'no answer': the model had the evidence"
 ALL_REMOVED = "wrong 'no answer': the checks removed every point"
 UNMARKED = "not marked yet"
-MARKS = ("right", "incomplete", "wrong")
+WRONG = "wrong"
+MARKS = ("right", "incomplete", WRONG)
 OUTCOMES = (
     *MARKS,
     RIGHT_SILENCE,
@@ -113,7 +115,11 @@ def run_requests(
     results: SavedResults,
     model: answers.LanguageModel,
 ) -> None:
-    """Make each request that has no saved result. An error is a result, and is kept."""
+    """Make each request that has no saved result. A reply that can't be used is a result.
+
+    If no reply comes, StopScoringError ends the run and nothing is saved for that request,
+    so the next run asks it again.
+    """
     for name, request in requests.items():
         if name in results.entries:
             continue
@@ -135,6 +141,8 @@ def outcome(question: Question, entry: Entry, mark: str | None) -> str:
     if "error" in entry:
         return ERROR
     if entry["claims"]:
+        if not question.facts:
+            return WRONG
         if mark is None:
             return UNMARKED
         if mark not in MARKS:
@@ -181,6 +189,10 @@ def describe(
     reasons = Counter(
         removed["reason"] for entry in entries.values() for removed in entry.get("removed", ())
     )
+    tokens_in, tokens_out = (
+        sum(entry["tokens"][place] for entry in entries.values()) for place in (0, 1)
+    )
+    lines.append(f"tokens: {tokens_in:,} sent, {tokens_out:,} returned")
     lines.append(f"points removed by the checks: {reasons.total()}")
     lines.extend(f"  {count} because {reason}" for reason, count in reasons.most_common())
     waiting = [name for name, entry in entries.items() if entry.get("claims") and name not in marks]

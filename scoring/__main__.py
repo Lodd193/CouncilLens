@@ -28,7 +28,7 @@ from scoring.questions import (
     load_questions,
     minutes_fingerprint,
 )
-from scoring.results import SCORING_DIR, SavedResults, read_json
+from scoring.results import SCORING_DIR, Entry, SavedResults, read_json, read_results, require_parts
 
 PROJECT = Path(__file__).parent.parent
 ANSWERS_FILE = SCORING_DIR / "answers.json"
@@ -53,12 +53,18 @@ def require_items(questions: QuestionSet, records: dict[int, Record]) -> None:
         raise CannotRunError("\n".join(problems))
 
 
-@contextmanager
-def ready_to_score() -> Iterator[tuple[QuestionSet, SearchIndex, dict[int, Record]]]:
-    """Open the search, but only once the questions have been checked and fixed."""
+def fixed_questions() -> QuestionSet:
+    """Return the questions, but only once they have been checked and fixed."""
     questions = load_questions()
     if questions.status != FIXED:
         raise CannotRunError("The questions are still a draft, so nothing can be scored yet.")
+    return questions
+
+
+@contextmanager
+def ready_to_score() -> Iterator[tuple[QuestionSet, SearchIndex, dict[int, Record]]]:
+    """Open the search and the fixed questions."""
+    questions = fixed_questions()
     index = SearchIndex()
     try:
         records = indexed_records(index)
@@ -123,22 +129,33 @@ def ask_answers(name: str) -> list[str]:
 def report_answers() -> list[str]:
     """Count the saved answers, using the marks made by hand so far."""
     questions = load_questions()
-    saved = read_json(ANSWERS_FILE)
-    if saved["settings"]["questions"] != questions.fingerprint:
-        raise CannotRunError("The saved answers are to different questions.")
+    entries = read_results(ANSWERS_FILE, {"questions": questions.fingerprint})
     marks = read_json(ANSWER_MARKS_FILE) if ANSWER_MARKS_FILE.exists() else {}
-    settings = [f"{name}: {value}" for name, value in saved["settings"].items()]
-    return settings + answer_scores.describe(questions.questions, saved["results"], marks)
+    settings = [f"{name}: {value}" for name, value in read_json(ANSWERS_FILE)["settings"].items()]
+    spent = f"Spent on scoring so far, at most: ${read_spending():.2f}"
+    return [*settings, *answer_scores.describe(questions.questions, entries, marks), spent]
+
+
+def read_claims() -> tuple[dict[str, Entry], dict[int, Record], dict[str, str]]:
+    """Return the claims, the minutes, and fingerprints of the claims and the items they cite."""
+    claims = read_json(CLAIMS_FILE)
+    records = by_item_id(load_records())
+    for name, entry in claims.items():
+        require_parts(entry, ("claim", "item"), f"claim {name} in {CLAIMS_FILE}")
+        if entry["item"] not in records:
+            raise CannotRunError(f"Claim {name}: item {entry['item']} is not saved here")
+    cited = [entry["item"] for entry in claims.values()]
+    prints = {"claims": fingerprint(claims), "minutes": minutes_fingerprint(records, cited)}
+    return claims, records, prints
 
 
 def ask_judge(name: str) -> list[str]:
     """Ask the judge about every claim that has no verdict from it yet."""
-    claims = read_json(CLAIMS_FILE)
-    records = by_item_id(load_records())
+    fixed_questions()
+    claims, records, prints = read_claims()
     settings = {
         "model": name,
-        "claims": fingerprint(claims),
-        "minutes": minutes_fingerprint(records, [entry["item"] for entry in claims.values()]),
+        **prints,
         "instructions": fingerprint(answers.read_prompt("judge_prompt.txt")),
     }
     results = SavedResults(judge_file(name), settings)
@@ -152,8 +169,9 @@ def ask_judge(name: str) -> list[str]:
 
 
 def compare_judge(name: str, record: Path, published: str) -> list[str]:
-    """Compare a judge's verdicts with the marks made by hand."""
-    verdicts = read_json(judge_file(name))["results"]
+    """Compare a judge's verdicts with the marks made by hand, for the same claims."""
+    _, _, prints = read_claims()
+    verdicts = read_results(judge_file(name), prints)
     return judge.describe(
         verdicts, read_json(CLAIM_MARKS_FILE), seal.open_record(record, published)
     )

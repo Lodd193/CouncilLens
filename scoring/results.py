@@ -1,6 +1,7 @@
 """Save paid results as they arrive, so that a run can stop and carry on later."""
 
 import json
+from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
@@ -12,15 +13,42 @@ SCORING_DIR = DATA_DIR / "scoring"
 Entry = dict[str, Any]
 
 
-def read_json(path: Path) -> dict[str, Any]:
-    """Return what a JSON file holds. Every file used in scoring holds names and values."""
-    return cast(dict[str, Any], json.loads(path.read_text(encoding="utf-8")))
+def require_parts(value: object, parts: Iterable[str], place: str) -> dict[str, Any]:
+    """Return the value if it is a set of names and values that has all of these parts."""
+    if not isinstance(value, dict):
+        # The fault is in what a file holds, not in the code, so TypeError would mislead.
+        raise ValueError(f"{place} should hold names and values")  # noqa: TRY004
+    missing = [part for part in parts if part not in value]
+    if missing:
+        raise ValueError(f"{place} has no {' or '.join(missing)}")
+    return cast(dict[str, Any], value)
+
+
+def read_json(path: Path, *parts: str) -> dict[str, Any]:
+    """Return what a JSON file holds, or say which of the parts it needs are missing."""
+    try:
+        value = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:
+        raise ValueError(f"{path} is damaged and can't be read: {error}") from error
+    return require_parts(value, parts, str(path))
 
 
 def write_json(path: Path, value: object) -> None:
     """Save a value as JSON, making its folder if needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+
+def read_results(path: Path, settings: Mapping[str, str]) -> dict[str, Entry]:
+    """Return saved results, but only if they were made with these settings."""
+    saved = read_json(path, "settings", "results")
+    changed = [name for name in settings if saved["settings"].get(name) != settings[name]]
+    if changed:
+        raise ValueError(
+            f"{path} was made with different {' and '.join(changed)}. "
+            "Move it somewhere else before starting again."
+        )
+    return cast(dict[str, Entry], saved["results"])
 
 
 class SavedResults:
@@ -33,16 +61,7 @@ class SavedResults:
 
     def __init__(self, path: Path, settings: dict[str, str]) -> None:
         self.path, self.settings = path, settings
-        self.entries: dict[str, Entry] = {}
-        if path.exists():
-            saved = read_json(path)
-            changed = [name for name in settings if saved["settings"].get(name) != settings[name]]
-            if changed:
-                raise ValueError(
-                    f"{path} was made with different {' and '.join(changed)}. "
-                    "Move it somewhere else before starting again."
-                )
-            self.entries = saved["results"]
+        self.entries = read_results(path, settings) if path.exists() else {}
 
     def add(self, name: str, entry: Entry) -> None:
         """Keep one result, and save them all at once."""

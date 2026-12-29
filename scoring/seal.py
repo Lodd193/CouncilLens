@@ -18,7 +18,7 @@ def seal(path: Path, project: Path) -> str:
     """Add a random code to the record if it has none, and return the fingerprint."""
     if path.resolve().is_relative_to(project.resolve()):
         raise ValueError("keep the record outside the project folder until the marking is done")
-    record = read_json(path)
+    record = read_json(path, "changed")
     if CODE not in record:
         record[CODE] = secrets.token_hex(32)
         write_json(path, record)
@@ -27,7 +27,7 @@ def seal(path: Path, project: Path) -> str:
 
 def open_record(path: Path, published: str) -> set[str]:
     """Return the names of the changed claims, if the record matches its fingerprint."""
-    record = read_json(path)
+    record = read_json(path, "changed")
     if fingerprint(record) != published:
         raise ValueError("the record does not match the fingerprint that was published")
     return set(record["changed"])

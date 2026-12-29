@@ -195,7 +195,30 @@ python -m scoring check
 
 It also prints fingerprints, which are short codes that change if the text changes. Two
 people with the same fingerprints have the same minutes. The other commands are listed by
-`python -m scoring --help`. Two of them, `answers` and `judge`, cost money.
+`python -m scoring --help`.
+
+Two of them, `answers` and `judge`, cost money. Before you run either:
+
+- Make sure the $2 hard limit in "Turning on written answers" is on.
+- Keep `data/scoring/spending.json`. It holds the running total, and the code stops before
+  the total can pass $1.60. If you delete it, or the whole `data/` folder, the count starts
+  again from nothing.
+- Run one at a time. Two together could each pass the check and overspend.
+
+If the connection is lost, the run stops and says so. Run the same command again and it
+carries on from there.
+
+The files used for marking are kept in `data/scoring/`, and are made by hand for now:
+
+| File | What it holds |
+|---|---|
+| `answer_marks.json` | A mark for each answer: `{"question 1, run 1": {"mark": "right", "wrong_items": 0, "wrong_names": 0, "wrong_points": 0}}`. The mark is `right`, `incomplete` or `wrong`. The counts can be left out if they are 0 |
+| `claims.json` | The claims for the judge, each with its agenda item: `{"a": {"claim": "The library will open on Saturdays.", "item": 11}}` |
+| `claim_marks.json` | Your mark for each claim: `{"a": "yes"}`. It is `yes`, `no` or `not sure` |
+
+The record of changed claims is kept outside the project folder until the marking is done.
+It looks like this: `{"changed": {"a": "The wording before it was changed."}}`. The `seal`
+command adds a random code to it and prints its fingerprint.
 
 ## Using the results with care
 

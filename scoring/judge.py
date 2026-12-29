@@ -53,6 +53,7 @@ class Comparison:
     caught: int  # of those, how many the judge also said "no" to
     good: int  # claims marked "yes" by hand
     passed: int  # of those, how many the judge also said "yes" to
+    marked_unsure: int  # claims marked "not sure" by hand, which count towards neither score
     unsure: int  # claims the judge was not sure about
     errors: int  # claims the judge gave no usable reply for
 
@@ -79,6 +80,7 @@ def compare(verdicts: Mapping[str, Entry], marks: Mapping[str, str]) -> Comparis
         caught=pairs[NO, NO],
         good=sum(count for (mark, _), count in pairs.items() if mark == YES),
         passed=pairs[YES, YES],
+        marked_unsure=sum(count for (mark, _), count in pairs.items() if mark == NOT_SURE),
         unsure=sum(count for (_, verdict), count in pairs.items() if verdict == NOT_SURE),
         errors=sum(count for (_, verdict), count in pairs.items() if verdict is None),
     )
@@ -105,7 +107,8 @@ def describe(
         lines.append(
             f"{title}: caught {result.caught} of {result.wrong} wrong claims, "
             f"passed {result.passed} of {result.good} good claims, "
-            f"not sure {result.unsure}, errors {result.errors}. "
+            f"not sure {result.unsure}, errors {result.errors}, "
+            f"marked not sure by hand {result.marked_unsure}. "
             f"Good enough: {answers_to_print[result.good_enough()]}"
         )
     missed = sum(marks[name] != NO for name in changed)

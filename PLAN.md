@@ -146,12 +146,18 @@ once that has passed.
 
 `scoring/` holds the questions and the code. There are 24 questions: nine answered by one
 agenda item, five by several meetings, five where a later meeting changed or contradicts an
-earlier one, and five with no answer. The first nine were picked from agenda items drawn at
-random. None was written with the help of the app's search. A second reader checks them
+earlier one, and five with no answer. To start the first
+nine, a random draw (Python's `random.Random`, started from "step 6 Sandwell" and "step 6
+Wolverhampton") took seven agenda items from each council, leaving out routine items and any
+under 80 words. Nine of the 14 were then chosen by judgement, because they held a fact that a
+resident might ask about. None was written with the help of the app's search. A second reader checks them
 against the minutes, and the search is not tuned, or tried on them, until they are fixed.
 
 - Each question is asked three times. Those with an answer are asked once more with the
   right agenda items handed over, to see whether the search or the model is at fault.
+- If the minutes hold no answer and the app gives one, that is always a wrong answer.
+- A reply that can't be used is recorded as an error. If no reply comes, as with a lost
+  connection, the run stops and that request is asked again next time.
 - Whether an answer is right is marked by hand, against facts written down beforehand. The
   second reader marks some of them again.
 - Some of the claims marked by hand are changed on purpose to be wrong, so that there are

@@ -1,5 +1,4 @@
 -r requirements.txt
-httpx2==2.18.4
 mypy==2.5.0
 pip-audit==2.7.3
 pytest==8.3.4

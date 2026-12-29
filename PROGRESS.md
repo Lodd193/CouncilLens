@@ -12,7 +12,7 @@ in `PLAN.md`.
 | 3 | Wolverhampton Cabinet | Done |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | Done |
 | 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Built, not yet tried with a real model |
-| 6 | Test questions and scoring | Questions drafted and code tested with stand-in replies. Nothing scored yet |
+| 6 | Test questions and scoring | Questions drafted and code tested with stand-in replies. Nothing scored yet. Still to build, once there are real answers: the claims file and a marking sheet, which would otherwise be made by hand |
 | 7 to 9 | See `PLAN.md` | To do |
 
 The app searches the new records and shows the correct date for each meeting. Written
@@ -158,3 +158,7 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Broke the new code on purpose in 48 ways, including the four that were missed. All 48 were caught
 - Tried the new checks on the real minutes again. A passage from each of the 1,541 items was found, and no sentence copied from an item was refused
 - Found that the project needs Python 3.11 or later, not 3.10, because of a package that OpenAI's library uses. Ran the tests on 3.11 and 3.13
+- Drafted the 24 test questions for step 6 and built the scoring code. Nothing has been scored, and no request has been sent to a real model
+- Had both reviewed. The reviewer broke the code in 70 ways and the tests missed 11. They found that an answer to a question with no answer could be marked right, and that a lost connection would have spoiled the results. They also found that one question had an incomplete list of items
+- Fixed what the review found, then broke the code on purpose again, including the faults that were missed. All were caught
+- Found that OpenAI charges a quarter more for text it keeps a copy of, which it does by default. The spending limit now allows for it

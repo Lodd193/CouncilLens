@@ -74,7 +74,8 @@
             10213
           ]
         }
-      ]
+      ],
+      "note": "The minutes say the new fund partly replaces the old one. It also replaces Discretionary Housing Payments."
     },
     {
       "number": 5,
@@ -96,7 +97,8 @@
             174565
           ]
         }
-      ]
+      ],
+      "note": "The minutes leave out the word \"years\" after \"10 to 15\"."
     },
     {
       "number": 6,
@@ -337,7 +339,7 @@
       "question": "Is Sandwell still building new council homes at Carrington Road in Friar Park?",
       "facts": [
         {
-          "fact": "In 2021 the Cabinet accepted a tender for 30 new council homes there.",
+          "fact": "The Cabinet had earlier approved 30 new council homes there.",
           "items": [
             1157,
             7918
@@ -370,7 +372,7 @@
       "question": "Will the People's Orchestra take over the old Smethwick swimming baths?",
       "facts": [
         {
-          "fact": "In March 2023 the orchestra was given three months to work up a plan to take on the building.",
+          "fact": "In March 2023 the orchestra was given time to work up a plan to take on the building.",
           "items": [
             3639,
             5894
@@ -385,7 +387,8 @@
       ],
       "latest": [
         5894
-      ]
+      ],
+      "note": "Only item 3639 says that it had three months."
     },
     {
       "number": 17,
@@ -457,11 +460,14 @@
           ]
         },
         {
-          "fact": "Work on it stopped in October 2022.",
+          "fact": "Work on it has stopped.",
           "items": [
             144242,
             2977,
-            5022
+            145041,
+            4509,
+            5022,
+            6165
           ]
         },
         {
@@ -469,16 +475,21 @@
           "items": [
             144242,
             2977,
-            5022
+            4509,
+            5022,
+            6165
           ]
         }
       ],
       "latest": [
         144242,
         2977,
-        5022
+        145041,
+        4509,
+        5022,
+        6165
       ],
-      "note": "A right answer need not say why. The reason was that Dudley pulled out."
+      "note": "A right answer need not say when or why. The decision to stop was made on 19 October 2022 (item 2977), after Dudley pulled out."
     },
     {
       "number": 20,
@@ -508,7 +519,7 @@
       ],
       "question": "How much does it cost to rent a stall in the new West Bromwich indoor market?",
       "facts": [],
-      "note": "Near miss. Items 9303 and 10796 mention the market, but not its rents."
+      "note": "Near miss. Items 651, 1715, 4227, 5432, 9303 and 10796 mention the market, but not its rents."
     },
     {
       "number": 23,
@@ -528,7 +539,7 @@
       ],
       "question": "How much does it cost to get married at Wolverhampton register office?",
       "facts": [],
-      "note": "Never covered. No item mentions weddings, ceremonies or a register office."
+      "note": "Never covered. No Wolverhampton item mentions weddings, ceremonies or registrars. Item 8148 mentions registration fees, but it is Sandwell's and gives no amounts."
     }
   ]
 }
