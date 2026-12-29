@@ -1,0 +1,28 @@
+# Settings for the development tools. The packages themselves are in requirements.txt.
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["docs"] # Plans from July, kept as a record.
+
+[tool.ruff.lint]
+# These are added to ruff's own list: type hints, docstrings, bugs, import order and newer syntax.
+extend-select = ["ANN", "B", "D", "I", "UP"]
+ignore = [
+    "D107", # The docstring of a class already says what it needs to be created.
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "pep257"
+
+[tool.ruff.lint.per-file-ignores]
+# The name of a test says what it checks. Shared helpers in the tests do have docstrings.
+"tests/*" = ["D103"]
+
+[tool.mypy]
+files = ["app.py", "config.py", "modules", "tests"]
+python_version = "3.11"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

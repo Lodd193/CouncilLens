@@ -16,13 +16,17 @@ import re
 import sys
 import time
 import xml.etree.ElementTree as ET
+from dataclasses import dataclass, field
 from datetime import date, datetime
 from pathlib import Path
+from typing import TypedDict
 
 import requests
 from bs4 import BeautifulSoup
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
+
+from modules.records import Record
 
 SETTINGS_FILE = Path("councils.json")
 DATA_DIR = Path("data")
@@ -38,7 +42,35 @@ SKIPPED_STATUSES = {"Cancelled"}
 BLOCK_TAGS = ["p", "div", "li", "tr", "table", "h1", "h2", "h3", "h4", "h5", "h6"]
 
 
-def make_session():
+class Committee(TypedDict):
+    """A committee to collect, and its number in the council's feed."""
+
+    name: str
+    id: int
+
+
+class Council(TypedDict):
+    """A council to collect, as written in councils.json."""
+
+    name: str
+    address: str
+    collect_from: str
+    committees: list[Committee]
+
+
+@dataclass
+class Totals:
+    """What happened when a committee was collected."""
+
+    listed: int = 0
+    saved: int = 0
+    items: int = 0
+    empty_items: int = 0
+    skipped: list[tuple[str, str]] = field(default_factory=list)  # (reason, meeting)
+    failed: list[tuple[str, str]] = field(default_factory=list)  # (meeting, error)
+
+
+def make_session() -> requests.Session:
     """Return a web session that retries when the council's site is busy."""
     session = requests.Session()
     session.headers["User-Agent"] = USER_AGENT
@@ -47,7 +79,9 @@ def make_session():
     return session
 
 
-def fetch_xml(session, address, method, params):
+def fetch_xml(
+    session: requests.Session, address: str, method: str, params: dict[str, str | int]
+) -> ET.Element:
     """Ask the feed one question and return the answer as an XML element."""
     url = f"{address}/mgWebService.asmx/{method}"
     response = session.get(url, params=params, timeout=TIMEOUT_SECONDS)
@@ -55,22 +89,22 @@ def fetch_xml(session, address, method, params):
     return ET.fromstring(response.content)
 
 
-def field(element, name):
+def read_field(element: ET.Element, name: str) -> str:
     """Return the text of a field directly inside an element, or an empty string."""
     return (element.findtext(name) or "").strip()
 
 
-def parse_date(text):
+def parse_date(text: str) -> date:
     """Turn a feed date (day/month/year) into a date."""
     return datetime.strptime(text, "%d/%m/%Y").date()
 
 
-def clean_line(text):
+def clean_line(text: str) -> str:
     """Turn every run of spaces, tabs and line breaks into a single space."""
     return re.sub(r"\s+", " ", text).strip()
 
 
-def html_to_text(markup):
+def html_to_text(markup: str) -> str:
     """Turn web formatting into plain text, with one line per paragraph or table row."""
     soup = BeautifulSoup(markup, "html.parser")
 
@@ -90,11 +124,11 @@ def html_to_text(markup):
     return "\n".join(line for line in lines if line)
 
 
-def build_records(meeting, council, committee):
+def build_records(meeting: ET.Element, council: Council, committee: Committee) -> list[Record]:
     """Return one record per agenda item for a meeting."""
-    meeting_id = int(field(meeting, "meetingid"))
+    meeting_id = int(read_field(meeting, "meetingid"))
     # The date also appears inside every agenda item. This one is the meeting's own.
-    meeting_date = parse_date(field(meeting, "meetingdate")).isoformat()
+    meeting_date = parse_date(read_field(meeting, "meetingdate")).isoformat()
 
     return [
         {
@@ -102,18 +136,18 @@ def build_records(meeting, council, committee):
             "committee": committee["name"],
             "meeting_id": meeting_id,
             "meeting_date": meeting_date,
-            "item_id": int(field(item, "agendaitemid")),
+            "item_id": int(read_field(item, "agendaitemid")),
             # Titles arrive escaped twice, for example "Leader&#39;s".
-            "item_title": clean_line(html.unescape(field(item, "agendaitemtitle"))),
-            "minutes_text": html_to_text(field(item, "minutesnonemptyhtmlbody")),
-            "decision_text": html_to_text(field(item, "decisionnonemptyhtmlbody")),
+            "item_title": clean_line(html.unescape(read_field(item, "agendaitemtitle"))),
+            "minutes_text": html_to_text(read_field(item, "minutesnonemptyhtmlbody")),
+            "decision_text": html_to_text(read_field(item, "decisionnonemptyhtmlbody")),
             "source_url": f"{council['address']}/ieListDocuments.aspx?MId={meeting_id}",
         }
         for item in meeting.iterfind("agendaitems/agendaitem")
     ]
 
 
-def save_records(path, records):
+def save_records(path: Path, records: list[Record]) -> None:
     """Save records as JSON, replacing the old file only once the new one is complete."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
@@ -121,7 +155,7 @@ def save_records(path, records):
     temporary.replace(path)
 
 
-def reason_to_skip(status, meeting_date, today):
+def reason_to_skip(status: str, meeting_date: date, today: date) -> str | None:
     """Return why a listed meeting should not be opened, or None if it should be."""
     if status in SKIPPED_STATUSES:
         return status.lower()
@@ -130,94 +164,117 @@ def reason_to_skip(status, meeting_date, today):
     return None
 
 
-def folder_name(name):
+def folder_name(name: str) -> str:
+    """Turn the name of a council or committee into a safe folder name."""
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
 
 
-def collect_committee(session, council, committee, data_dir=DATA_DIR, today=None):
-    """Collect every meeting of one committee and return a summary of what happened."""
+def read_meeting(
+    session: requests.Session,
+    council: Council,
+    committee: Committee,
+    meeting_id: int,
+    listed_date: date,
+    today: date,
+) -> tuple[list[Record], str | None]:
+    """Fetch one meeting. Return its records, and the reason if it should be skipped."""
+    time.sleep(PAUSE_SECONDS)
+    meeting = fetch_xml(session, council["address"], "GetMeeting", {"lMeetingId": meeting_id})
+    if int(read_field(meeting, "meetingid")) != meeting_id:
+        raise ValueError("the feed returned a different meeting")
+    if parse_date(read_field(meeting, "meetingdate")) != listed_date:
+        raise ValueError("the meeting's date does not match the meeting list")
+    # The status may have changed since the list was read.
+    reason = reason_to_skip(read_field(meeting, "meetingstatus"), listed_date, today)
+    records = build_records(meeting, council, committee)
+    if reason is None and not any(record["minutes_text"] for record in records):
+        if read_field(meeting, "minutepublished") == "True":
+            raise ValueError("the feed says minutes are published but sent none")
+        reason = "no minutes"
+    return records, reason
+
+
+def collect_committee(
+    session: requests.Session,
+    council: Council,
+    committee: Committee,
+    data_dir: Path = DATA_DIR,
+    today: date | None = None,
+) -> Totals:
+    """Collect every meeting of one committee and return what happened."""
     today = today or date.today()
     folder = data_dir / folder_name(council["name"]) / folder_name(committee["name"])
-    summary = {"listed": 0, "saved": 0, "items": 0, "empty_items": 0, "skipped": [], "failed": []}
 
-    listing = fetch_xml(session, council["address"], "GetMeetings", {
-        "lCommitteeId": committee["id"],
-        "sFromDate": date.fromisoformat(council["collect_from"]).strftime("%d/%m/%Y"),
-        "sToDate": f"31/12/{today.year + 1}",
-    })
+    listing = fetch_xml(
+        session,
+        council["address"],
+        "GetMeetings",
+        {
+            "lCommitteeId": committee["id"],
+            "sFromDate": date.fromisoformat(council["collect_from"]).strftime("%d/%m/%Y"),
+            "sToDate": f"31/12/{today.year + 1}",
+        },
+    )
     meetings = list(listing.iter("meeting"))
     if not meetings:
         raise ValueError("the feed listed no meetings, so check the committee number")
-    summary["listed"] = len(meetings)
+    totals = Totals(listed=len(meetings))
 
     for listed in meetings:
-        label = f"{field(listed, 'meetingdate')} (meeting {field(listed, 'meetingid')})"
+        label = f"{read_field(listed, 'meetingdate')} (meeting {read_field(listed, 'meetingid')})"
         try:
             # The number becomes a file name, so anything that is not a number is refused.
-            meeting_id = int(field(listed, "meetingid"))
+            meeting_id = int(read_field(listed, "meetingid"))
             path = folder / f"{meeting_id}.json"
-            listed_date = parse_date(field(listed, "meetingdate"))
-            reason = reason_to_skip(field(listed, "meetingstatus"), listed_date, today)
-            records = []
+            listed_date = parse_date(read_field(listed, "meetingdate"))
+            records: list[Record] = []
+            reason = reason_to_skip(read_field(listed, "meetingstatus"), listed_date, today)
             if reason is None:
-                time.sleep(PAUSE_SECONDS)
-                meeting = fetch_xml(
-                    session, council["address"], "GetMeeting", {"lMeetingId": meeting_id}
+                records, reason = read_meeting(
+                    session, council, committee, meeting_id, listed_date, today
                 )
-                if int(field(meeting, "meetingid")) != meeting_id:
-                    raise ValueError("the feed returned a different meeting")
-                if parse_date(field(meeting, "meetingdate")) != listed_date:
-                    raise ValueError("the meeting's date does not match the meeting list")
-                # The status may have changed since the list was read.
-                reason = reason_to_skip(field(meeting, "meetingstatus"), listed_date, today)
-                records = build_records(meeting, council, committee)
-                if reason is None and not any(record["minutes_text"] for record in records):
-                    if field(meeting, "minutepublished") == "True":
-                        raise ValueError("the feed says minutes are published but sent none")
-                    reason = "no minutes"
-
             if reason:
                 # Remove any copy saved before the meeting was cancelled or withdrawn.
                 path.unlink(missing_ok=True)
-                summary["skipped"].append((reason, label))
+                totals.skipped.append((reason, label))
                 continue
-
             save_records(path, records)
         except (OSError, ET.ParseError, ValueError) as error:
             # OSError covers both web request errors and problems saving the file.
             # A copy saved by an earlier run is left in place.
-            summary["failed"].append((label, str(error)))
+            totals.failed.append((label, str(error)))
             print(f"  Failed: {label}")
             continue
 
         empty = sum(not record["minutes_text"] for record in records)
-        summary["saved"] += 1
-        summary["items"] += len(records)
-        summary["empty_items"] += empty
+        totals.saved += 1
+        totals.items += len(records)
+        totals.empty_items += empty
         print(f"  Saved: {label}, {len(records)} agenda items, {empty} with empty minutes")
 
-    return summary
+    return totals
 
 
-def print_summary(summary):
+def print_totals(totals: Totals) -> None:
+    """Print what was saved, skipped and failed, so that gaps in the minutes are seen."""
     print("\nSummary")
-    print(f"  Meetings listed:  {summary['listed']}")
-    print(f"  Meetings saved:   {summary['saved']}")
-    print(f"  Meetings skipped: {len(summary['skipped'])}")
-    for reason in sorted({reason for reason, _ in summary["skipped"]}):
-        labels = [label for why, label in summary["skipped"] if why == reason]
+    print(f"  Meetings listed:  {totals.listed}")
+    print(f"  Meetings saved:   {totals.saved}")
+    print(f"  Meetings skipped: {len(totals.skipped)}")
+    for reason in sorted({reason for reason, _ in totals.skipped}):
+        labels = [label for why, label in totals.skipped if why == reason]
         print(f"    {reason}: {len(labels)}")
         if reason != "in the future":
             for label in labels:
                 print(f"      {label}")
-    print(f"  Meetings failed:  {len(summary['failed'])}")
-    for label, error in summary["failed"]:
+    print(f"  Meetings failed:  {len(totals.failed)}")
+    for label, error in totals.failed:
         print(f"    {label}: {error}")
-    print(f"  Agenda items saved: {summary['items']}")
-    print(f"  Agenda items with empty minutes: {summary['empty_items']}")
+    print(f"  Agenda items saved: {totals.items}")
+    print(f"  Agenda items with empty minutes: {totals.empty_items}")
 
 
-def main():
+def main() -> int:
     """Collect every committee in the settings file. Return 1 if anything failed."""
     settings = json.loads(SETTINGS_FILE.read_text(encoding="utf-8"))
     session = make_session()
@@ -227,13 +284,13 @@ def main():
         for committee in council["committees"]:
             print(f"\nCollecting {council['name']} {committee['name']}")
             try:
-                summary = collect_committee(session, council, committee)
+                totals = collect_committee(session, council, committee)
             except (requests.RequestException, ET.ParseError, ValueError) as error:
                 print(f"  Could not read the meeting list: {error}")
                 any_failed = True
                 continue
-            print_summary(summary)
-            any_failed = any_failed or bool(summary["failed"])
+            print_totals(totals)
+            any_failed = any_failed or bool(totals.failed)
 
     return 1 if any_failed else 0
 

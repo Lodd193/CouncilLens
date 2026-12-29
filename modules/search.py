@@ -14,10 +14,17 @@ import json
 import re
 import shutil
 import sqlite3
+from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any, TypedDict, cast
 
 import chromadb
+from chromadb.api.client import Client
+from chromadb.api.collection_configuration import CreateHNSWConfiguration
+from chromadb.config import Settings
 from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_V2
+
+from modules.records import RECORD_FIELDS, Record
 
 DATA_DIR = Path("data")
 INDEX_DIR = Path("search_index")
@@ -37,27 +44,94 @@ RANK_CONSTANT = 60
 
 # ChromaDB takes shortcuts to save time. With only a few thousand pieces there is no need,
 # so these settings make it look thoroughly and give the same results after every rebuild.
-THOROUGHNESS = {"ef_construction": 400, "ef_search": 2000, "max_neighbors": 32}
+THOROUGHNESS: CreateHNSWConfiguration = {
+    "space": "cosine",
+    "ef_construction": 400,
+    "ef_search": 2000,
+    "max_neighbors": 32,
+}
 
 BATCH_SIZE = 200
 
 # Words that say nothing about the subject of a question.
-COMMON_WORDS = set(
-    "a about an and are as at be been by did do does for from had has have how in is it "
-    "its me of on or say tell that the their there these they this to was were what when "
-    "where which who why will with would".split()
+COMMON_WORDS = frozenset(
+    [
+        "a",
+        "about",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "been",
+        "by",
+        "did",
+        "do",
+        "does",
+        "for",
+        "from",
+        "had",
+        "has",
+        "have",
+        "how",
+        "in",
+        "is",
+        "it",
+        "its",
+        "me",
+        "of",
+        "on",
+        "or",
+        "say",
+        "tell",
+        "that",
+        "the",
+        "their",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "was",
+        "were",
+        "what",
+        "when",
+        "where",
+        "which",
+        "who",
+        "why",
+        "will",
+        "with",
+        "would",
+    ]
 )
 
-RECORD_FIELDS = [
-    "council", "committee", "meeting_id", "meeting_date", "item_id",
-    "item_title", "minutes_text", "decision_text", "source_url",
-]
+# Turns texts into lists of numbers that capture their meaning.
+Embedder = Callable[[list[str]], Any]
+
+
+class Meeting(TypedDict):
+    """One meeting in the index, and how many of its agenda items have text."""
+
+    council: str
+    committee: str
+    meeting_id: int
+    meeting_date: str
+    items: int
+
+
+class IndexTotals(TypedDict):
+    """How much a new index holds."""
+
+    items: int
+    pieces: int
 
 
 # Building the index
 
 
-def load_records(data_dir=DATA_DIR):
+def load_records(data_dir: Path = DATA_DIR) -> list[Record]:
     """Return every saved agenda item that has some text to search."""
     records = []
     for path in sorted(Path(data_dir).glob("*/*/*.json")):
@@ -67,7 +141,7 @@ def load_records(data_dir=DATA_DIR):
     return records
 
 
-def item_text(record):
+def item_text(record: Record) -> str:
     """Return the minutes, adding the decision if the minutes do not already include it."""
     minutes, decision = record["minutes_text"], record["decision_text"]
     if decision and decision not in minutes:
@@ -75,18 +149,20 @@ def item_text(record):
     return minutes
 
 
-def split_into_pieces(text, size=PIECE_WORDS, overlap=PIECE_OVERLAP):
+def split_into_pieces(
+    text: str, size: int = PIECE_WORDS, overlap: int = PIECE_OVERLAP
+) -> list[str]:
     """Split text into pieces of a set number of words, each repeating the end of the last."""
     words = text.split()
     pieces = []
     for start in range(0, len(words), size - overlap):
-        pieces.append(" ".join(words[start:start + size]))
+        pieces.append(" ".join(words[start : start + size]))
         if start + size >= len(words):
             break
     return pieces
 
 
-def make_embedder():
+def make_embedder() -> Embedder:
     """Return a function that turns texts into lists of numbers that capture meaning.
 
     The first use downloads the model (about 80 MB) to ~/.cache/chroma.
@@ -94,17 +170,20 @@ def make_embedder():
     return ONNXMiniLM_L6_V2()
 
 
-def date_number(iso_date):
+def date_number(iso_date: str) -> int:
     """Turn 2022-06-22 into 20220622, because ChromaDB can only compare numbers."""
     return int(iso_date.replace("-", ""))
 
 
-def open_chroma(index_dir):
-    settings = chromadb.Settings(anonymized_telemetry=False)
-    return chromadb.PersistentClient(path=str(Path(index_dir).resolve()), settings=settings)
+def open_chroma(index_dir: Path) -> Client:
+    """Open the meaning index, with ChromaDB's usage statistics turned off."""
+    settings = Settings(anonymized_telemetry=False)
+    client = chromadb.PersistentClient(path=str(Path(index_dir).resolve()), settings=settings)
+    # ChromaDB says it returns a general type here, which leaves out the close method.
+    return cast(Client, client)
 
 
-def build_word_index(records, index_dir):
+def build_word_index(records: list[Record], index_dir: Path) -> None:
     """Save the records in SQLite, with a word index over the title and text."""
     connection = sqlite3.connect(index_dir / WORDS_FILE)
     with connection:
@@ -116,8 +195,8 @@ def build_word_index(records, index_dir):
         for number, record in enumerate(records, start=1):
             connection.execute(
                 f"INSERT INTO items (rowid, {', '.join(RECORD_FIELDS)}) "
-                f"VALUES (?{', ?' * len(RECORD_FIELDS)})",
-                [number, *(record[name] for name in RECORD_FIELDS)],
+                f"VALUES (:number, :{', :'.join(RECORD_FIELDS)})",
+                {"number": number, **record},
             )
             connection.execute(
                 "INSERT INTO words (rowid, title, body) VALUES (?, ?, ?)",
@@ -126,11 +205,11 @@ def build_word_index(records, index_dir):
     connection.close()
 
 
-def build_meaning_index(records, index_dir, embed):
+def build_meaning_index(records: list[Record], index_dir: Path, embed: Embedder) -> int:
     """Save a ChromaDB entry for each piece of each record. Return how many were saved."""
-    entries = []
+    entries: list[tuple[str, str, dict[str, str | int]]] = []
     for number, record in enumerate(records, start=1):
-        details = {
+        details: dict[str, str | int] = {
             "item": number,
             "council": record["council"],
             "committee": record["committee"],
@@ -143,16 +222,22 @@ def build_meaning_index(records, index_dir, embed):
         collection = client.create_collection(
             COLLECTION_NAME,
             embedding_function=None,
-            configuration={"hnsw": {"space": "cosine", **THOROUGHNESS}},
+            configuration={"hnsw": THOROUGHNESS},
         )
         for start in range(0, len(entries), BATCH_SIZE):
-            ids, texts, details = zip(*entries[start:start + BATCH_SIZE])
-            collection.add(ids=list(ids), embeddings=embed(list(texts)), metadatas=list(details))
+            batch = entries[start : start + BATCH_SIZE]
+            collection.add(
+                ids=[name for name, _, _ in batch],
+                embeddings=embed([text for _, text, _ in batch]),
+                metadatas=[details for _, _, details in batch],
+            )
             print(f"  {min(start + BATCH_SIZE, len(entries))} of {len(entries)} pieces done")
     return len(entries)
 
 
-def build_index(data_dir=DATA_DIR, index_dir=INDEX_DIR, embed=None):
+def build_index(
+    data_dir: Path = DATA_DIR, index_dir: Path = INDEX_DIR, embed: Embedder | None = None
+) -> IndexTotals:
     """Build a fresh index and swap it in once it is complete."""
     records = load_records(data_dir)
     if not records:
@@ -174,16 +259,16 @@ def build_index(data_dir=DATA_DIR, index_dir=INDEX_DIR, embed=None):
 # Searching
 
 
-def quoted_phrases(question):
+def quoted_phrases(question: str) -> str:
     """Return a SQLite search for the phrases in quotation marks, or an empty string."""
     phrases = re.findall(r'["“”]([^"“”]+)["“”]', question)
     cleaned = [" ".join(re.findall(r"\w+", phrase)) for phrase in phrases]
     return " AND ".join(f'"{phrase}"' for phrase in cleaned if phrase)
 
 
-def combine_rankings(rankings):
+def combine_rankings(rankings: Sequence[Sequence[int]]) -> list[int]:
     """Combine ranked lists into one. Items near the top of either list do well."""
-    scores = {}
+    scores: dict[int, float] = {}
     for ranking in rankings:
         for place, item in enumerate(ranking, start=1):
             scores[item] = scores.get(item, 0) + 1 / (RANK_CONSTANT + place)
@@ -194,7 +279,7 @@ def combine_rankings(rankings):
 class SearchIndex:
     """Answers searches from an index made by build_index."""
 
-    def __init__(self, index_dir=INDEX_DIR, embed=None):
+    def __init__(self, index_dir: Path = INDEX_DIR, embed: Embedder | None = None) -> None:
         words_file = Path(index_dir) / WORDS_FILE
         if not words_file.exists():
             raise FileNotFoundError("the search index has not been built")
@@ -204,18 +289,19 @@ class SearchIndex:
         self.collection = self.client.get_collection(COLLECTION_NAME, embedding_function=None)
         self.embed = embed or make_embedder()
 
-    def close(self):
+    def close(self) -> None:
+        """Close both halves of the index, so that its files can be replaced."""
         self.connection.close()
         self.client.close()
 
-    def committees(self):
+    def committees(self) -> list[tuple[str, str]]:
         """Return each (council, committee) pair in the index."""
         rows = self.connection.execute(
             "SELECT DISTINCT council, committee FROM items ORDER BY council, committee"
         )
         return [(row["council"], row["committee"]) for row in rows]
 
-    def meetings(self, council=None, committee=None):
+    def meetings(self, council: str | None = None, committee: str | None = None) -> list[Meeting]:
         """Return the meetings in the index, newest first."""
         rows = self.connection.execute(
             "SELECT council, committee, meeting_id, meeting_date, count(*) AS items FROM items "
@@ -224,25 +310,25 @@ class SearchIndex:
             "ORDER BY meeting_date DESC, council, committee, meeting_id",
             [council, committee],
         )
-        return [dict(row) for row in rows]
+        return [cast(Meeting, dict(row)) for row in rows]
 
-    def meeting_items(self, council, committee, meeting_id):
+    def meeting_items(self, council: str, committee: str, meeting_id: int) -> list[Record]:
         """Return every agenda item of one meeting that has text, in the council's order."""
         rows = self.connection.execute(
             "SELECT * FROM items WHERE council = ? AND committee = ? AND meeting_id = ? "
             "ORDER BY rowid",
             [council, committee, meeting_id],
         )
-        return [dict(row) for row in rows]
+        return [cast(Record, dict(row)) for row in rows]
 
-    def date_range(self):
+    def date_range(self) -> tuple[str, str]:
         """Return the earliest and latest meeting dates in the index."""
-        return tuple(
-            self.connection.execute("SELECT min(meeting_date), max(meeting_date) FROM items")
-            .fetchone()
-        )
+        earliest, latest = self.connection.execute(
+            "SELECT min(meeting_date), max(meeting_date) FROM items"
+        ).fetchone()
+        return earliest, latest
 
-    def search_words(self, question, filters):
+    def search_words(self, question: str, filters: dict[str, str]) -> list[int]:
         """Return item numbers that share words with the question, best first.
 
         If the question has a phrase in quotation marks, only items with that phrase count.
@@ -267,9 +353,9 @@ class SearchIndex:
         )
         return [row["item"] for row in rows]
 
-    def search_meaning(self, question, filters):
+    def search_meaning(self, question: str, filters: dict[str, str]) -> list[int]:
         """Return item numbers with a similar meaning to the question, best first."""
-        conditions = {
+        conditions: dict[str, Callable[[str], dict[str, Any]]] = {
             "council": lambda value: {"council": value},
             "committee": lambda value: {"committee": value},
             "date_from": lambda value: {"date": {"$gte": date_number(value)}},
@@ -283,11 +369,19 @@ class SearchIndex:
             include=["metadatas"],
         )
         # Several pieces can come from one item. Keep the item's best place.
-        items = dict.fromkeys(details["item"] for details in found["metadatas"][0])
+        [pieces] = found["metadatas"] or [[]]
+        items = dict.fromkeys(cast(int, details["item"]) for details in pieces)
         return list(items)[:CANDIDATES]
 
-    def search(self, question, council=None, committee=None, date_from=None, date_to=None,
-               limit=10):
+    def search(
+        self,
+        question: str,
+        council: str | None = None,
+        committee: str | None = None,
+        date_from: str | None = None,
+        date_to: str | None = None,
+        limit: int = 10,
+    ) -> list[Record]:
         """Return the agenda items that best match a question, as records.
 
         Dates are written as 2022-06-22, and both ends are included.
@@ -295,7 +389,10 @@ class SearchIndex:
         if not question.strip():
             return []
         choices = {
-            "council": council, "committee": committee, "date_from": date_from, "date_to": date_to
+            "council": council,
+            "committee": committee,
+            "date_from": date_from,
+            "date_to": date_to,
         }
         filters = {name: value for name, value in choices.items() if value}
         by_word = self.search_words(question, filters)
@@ -305,6 +402,7 @@ class SearchIndex:
         ranking = combine_rankings([by_word, by_meaning])
         return [self.get_item(item) for item in ranking[:limit]]
 
-    def get_item(self, number):
+    def get_item(self, number: int) -> Record:
+        """Return the record with this number in the index."""
         row = self.connection.execute("SELECT * FROM items WHERE rowid = ?", [number]).fetchone()
-        return dict(row)
+        return cast(Record, dict(row))

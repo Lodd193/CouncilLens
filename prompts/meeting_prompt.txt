@@ -12,4 +12,5 @@ How to summarise:
 For each entry:
 - "item" is the number of the agenda item.
 - "quote" is a passage copied exactly from that item's "minutes" that supports the main point of the summary. Copy one unbroken run of 5 to 40 words. Do not shorten it, join passages, correct it or add punctuation. If the item has fewer than 5 words, copy all of it.
+- If the summary gives a sum of money, a number or a date, choose a quote that contains it. Write it as the item does. Do not work out totals or count things yourself.
 - Do not write the meeting date, a web address or an item number in the summary. The app adds those from the record. Dates that appear in the minutes themselves may be used.

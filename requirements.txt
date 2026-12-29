@@ -1,3 +1,5 @@
+# constraints.txt pins every other package that these ones bring with them.
+-c constraints.txt
 streamlit==1.57.0
 openai==3.76.1
 chromadb==1.5.9
@@ -6,4 +8,3 @@ tokenizers==0.23.3
 beautifulsoup4==4.14.3
 requests==2.34.2
 python-dotenv==1.2.2
-httpx==0.28.1

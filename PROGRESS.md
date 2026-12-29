@@ -49,7 +49,6 @@ remaining tasks are replaced by the steps above.
 | Task                                          | Status  |
 |-----------------------------------------------|---------|
 | `app.py` shell with mode routing              | Done    |
-| `prompts/qa_prompt.txt` (injection-hardened)  | Done    |
 | `modules/retriever.py` — query function       | Done    |
 | Q&A mode wired end-to-end in Streamlit        | Done (untested — needs API keys) |
 | Citations shown (meeting name + Sources panel)| Done    |
@@ -62,7 +61,6 @@ remaining tasks are replaced by the steps above.
 
 | Task                                          | Status  |
 |-----------------------------------------------|---------|
-| `prompts/extract_prompt.txt` (injection-hardened) | Done |
 | Extraction logic (`extract_meeting` in `app.py`)  | Done |
 | Meeting selector dropdown in UI               | Done    |
 | Extraction mode wired end-to-end              | Done (untested — needs API keys) |
@@ -154,3 +152,8 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Checked the new tests by breaking the code on purpose in 22 ways. All 22 were caught
 - Took a real passage of up to 15 words from each of the 1,541 agenda items with text. The quote check accepted all of them
 - No request has been sent to a real model yet. How well it answers, follows the quote rule and ignores planted instructions is unknown
+- Had step 5 reviewed. The reviewer broke the code in 36 ways and the tests missed four. They also found that a true quote could sit beside a wrong figure
+- Fixed what the review found. The checks now cover sums of money, other numbers and short month names, and the app shows the council's own sentence in place of the model's copy of it
+- Broke the new code on purpose in 48 ways, including the four that were missed. All 48 were caught
+- Tried the new checks on the real minutes again. A passage from each of the 1,541 items was found, and no sentence copied from an item was refused
+- Found that the project needs Python 3.11 or later, not 3.10, because of a package that OpenAI's library uses. Ran the tests on 3.11 and 3.13

@@ -15,7 +15,7 @@ import sys
 from modules import collector, search
 
 
-def main(arguments=None):
+def main(arguments: list[str] | None = None) -> int:
     """Return 0 if everything worked, or 1 if any part failed."""
     parser = argparse.ArgumentParser(description="Collect the minutes and build the search index.")
     parser.add_argument(
@@ -34,7 +34,9 @@ def main(arguments=None):
     print(f"  Ready: {totals['items']} agenda items can be searched")
 
     if result:
-        print("  Some meetings could not be collected. Earlier copies were used where there were any")
+        print(
+            "  Some meetings could not be collected. Earlier copies were used where there were any"
+        )
     return result
 
 

@@ -13,9 +13,9 @@ AI tools helped to build this project.
 
 ## What you need
 
-- Python 3.10 or later
+- Python 3.11 or later. `python3 --version` shows which one you have
 - About 1 GB of free disk space
-- An OpenAI key, only if you want written answers. Searching needs no key or payment
+- An OpenAI key and a spending limit, only if you want written answers. Searching needs no key or payment
 
 ## Set it up
 
@@ -68,19 +68,28 @@ These commands are for Linux or macOS. Run them one at a time.
 
 ## Turning on written answers
 
-This step is optional. It needs an OpenAI account with credit, and each answer costs a
-fraction of a penny.
+This step is optional. It needs an OpenAI account with credit. An answer is expected to
+cost less than a penny. That is an estimate from the length of the minutes, because no
+request has been sent to a real model yet.
 
-1. Create a key on [OpenAI's website](https://platform.openai.com/api-keys). It is worth
-   setting a monthly spending limit there too.
+1. On [OpenAI's website](https://platform.openai.com/settings/organization/projects), create
+   a project for CouncilLens.
 
-2. Make your own settings file:
+2. Set its spending limit. **Do this before you create a key.** In the project's settings,
+   open Limits, set the monthly spend limit to $2 and turn on "Enforce a hard limit".
+   OpenAI then refuses requests once the limit is reached, and the app says that written
+   answers are paused. OpenAI can take a short time to notice, so slightly more than $2
+   could be spent.
+
+3. Create a key in [that project](https://platform.openai.com/api-keys).
+
+4. Make your own settings file:
 
    ```
    cp .env.example .env
    ```
 
-3. Open `.env` in a text editor and replace `your_key_here` with your key. The file stays
+5. Open `.env` in a text editor and replace `your_key_here` with your key. The file stays
    on your computer and is never uploaded. Then restart the app.
 
 To see how the real model does on ten trial questions, the longest meeting and some
@@ -90,25 +99,32 @@ planted instructions:
 python -m modules.live_check
 ```
 
-This makes 12 or more requests and saves the results in `data/`.
+This sends 12 or 13 paid requests and saves the results in `data/`.
 
 ## How the answers work
 
 1. The search picks the ten closest agenda items, or you pick a whole meeting.
 2. Those minutes, and your question, are sent to OpenAI when you press the button. Nothing
-   is sent before that. OpenAI says it does not train its models on this text, and that it
-   keeps safety logs for up to 30 days.
+   is sent before that. [OpenAI says](https://developers.openai.com/api/docs/guides/your-data)
+   it does not train its models on this text, and that it keeps safety logs for up to 30
+   days (read on 29 December 2026).
 3. The model replies with short points. Each has the number of an agenda item and a quote
    from it.
 4. Ordinary code checks each point. It copies the council, date, title and link from the
-   saved record. It removes a point if the quoted words are not in that item, or if the
-   point contains a link or a date that is not in the record.
+   saved record. It removes a point if:
+   - the quoted words are not in that item, or are fewer than 5 or more than 40 words
+   - the point has a date, a sum of money or another number that is not in that item
+   - the point contains a web or email address
+5. The app shows the council's own sentence beside each point, copied from the saved record.
+   It says so if a date or figure in the point is not in that sentence.
 
 If the minutes that were found don't answer the question, the app says so. When it reads a
 whole meeting, it names any item it has no checked summary for.
 
-These checks show that the quoted words are in the minutes. They cannot show that the words
-support the point, so open the source and read it.
+These checks cannot show that a point is true. It could still say the opposite of the
+minutes, or attach the right figure to the wrong thing. If someone planted a false
+instruction in the minutes, it could be quoted like any other text. So compare each point
+with the council's words beside it, then open the source and read it.
 
 The model is set in `config.py`, and is `gpt-6-luna` for now.
 
@@ -148,6 +164,24 @@ python -m pytest
 ```
 
 The tests use invented minutes and stand-in replies. They need no internet or key.
+
+Three more commands check the layout of the code, common mistakes, and that every value is
+of the right kind:
+
+```
+ruff format --check
+```
+
+```
+ruff check
+```
+
+```
+mypy
+```
+
+Their settings are in `pyproject.toml`. Every package is fixed to one version, listed in
+`constraints.txt`.
 
 ## Using the results with care
 

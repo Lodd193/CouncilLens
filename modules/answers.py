@@ -1,33 +1,37 @@
 """Write answers and meeting summaries from the saved minutes, and check them.
 
-An AI model writes the words. Ordinary code then decides what the reader sees:
+An AI model writes the claims. Ordinary code then decides what the reader sees:
 
 - The model points to an agenda item by number. The council, date, title and link shown
   with it are copied from the saved record, never from the model.
-- Every claim comes with a quote, which has to appear in the item it points to.
-- A claim that contains a link, or a date that is not in the record, is removed.
-
-These checks show that the quoted words are in the minutes. They cannot show that the
-words support the claim. That is tested separately, in step 6 of PLAN.md.
+- Every claim comes with a quote. The words shown beside the claim are the council's own,
+  copied from the record at the place where the quote was found.
+- modules/checks.py removes any claim that fails its checks, and explains their limits.
 """
 
 import json
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any, Protocol
 
 import openai
+from openai.types.responses import Response
 
 import config
+from modules import checks
+from modules.records import Record
 from modules.search import item_text
 
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 
-# The longest reply allowed. A reply that reaches it is reported as an error, not shown.
-MAX_REPLY_TOKENS = 32000
+# These keep the cost of one request small. The longest meeting saved so far is about
+# 130,000 characters. A reply that reaches its limit is reported as an error, not shown.
+MAX_CONTENT_CHARACTERS = 400_000
+MAX_REPLY_TOKENS = 32_000
 TIMEOUT_SECONDS = 300
 
 # What OpenAI calls the ways an account can run out of money. Trying again does not help.
+# Read on 29 December 2026: https://developers.openai.com/api/docs/guides/error-codes
 SPENDING_CODES = {
     "credit_balance_exhausted",
     "organization_spend_limit_exceeded",
@@ -38,11 +42,11 @@ SPENDING_CODES = {
 }
 UNREADABLE = "The AI model's reply could not be read. Please try again."
 
-# A quote shorter than this proves little, unless it is the whole of a very short item.
-SHORTEST_QUOTE = 4
+# A description of the form a reply has to follow, written as a JSON schema.
+Schema = dict[str, Any]
 
 
-def entry_schema(text_name):
+def entry_schema(text_name: str) -> Schema:
     """Describe one claim or summary, in the form the model has to follow."""
     return {
         "type": "object",
@@ -56,7 +60,7 @@ def entry_schema(text_name):
     }
 
 
-ANSWER_SCHEMA = {
+ANSWER_SCHEMA: Schema = {
     "type": "object",
     "properties": {
         "answered": {"type": "boolean"},
@@ -65,7 +69,7 @@ ANSWER_SCHEMA = {
     "required": ["answered", "claims"],
     "additionalProperties": False,
 }
-MEETING_SCHEMA = {
+MEETING_SCHEMA: Schema = {
     "type": "object",
     "properties": {"items": {"type": "array", "items": entry_schema("summary")}},
     "required": ["items"],
@@ -76,72 +80,114 @@ MEETING_SCHEMA = {
 class AnswerError(Exception):
     """The model gave nothing that can be used. The message is safe to show to a reader."""
 
+    def detail(self) -> str:
+        """Return the cause, for whoever runs the app. It never includes any of the key."""
+        cause = self.__cause__
+        if cause is None:
+            return "no other error"
+        # OpenAI repeats the last characters of a wrong key in these two messages.
+        if isinstance(cause, (openai.AuthenticationError, openai.PermissionDeniedError)):
+            return type(cause).__name__
+        return repr(cause)
+
 
 @dataclass
 class Claim:
+    """One point that passed the checks, with the evidence to show beside it."""
+
     text: str
-    quote: str
-    record: dict
+    passage: str  # the council's own words, copied from the record
+    record: Record
+    # False if a date or figure in the text is elsewhere in the item, not in the passage.
+    details_in_passage: bool = True
+
+
+# What the model sent for a claim that was removed, and the reason. Kept for testing.
+Removed = tuple[object, str]
 
 
 @dataclass
 class Answer:
-    claims: list = field(default_factory=list)
-    removed: list = field(default_factory=list)  # (the model's entry, the reason), for testing
+    """The reply to a question. With no claims, the minutes sent do not answer it."""
+
+    claims: list[Claim] = field(default_factory=list)
+    removed: list[Removed] = field(default_factory=list)
 
 
 @dataclass
 class Summary:
-    claims: list
-    missing: list  # records the model gave no usable summary for
-    removed: list
+    """The reply for a whole meeting."""
+
+    claims: list[Claim]
+    missing: list[Record]  # items the model gave no usable summary for
+    removed: list[Removed]
+
+
+class LanguageModel(Protocol):
+    """Anything that can be asked for a reply: the real model, or a stand-in for tests."""
+
+    input_tokens: int
+    output_tokens: int
+
+    def ask(self, instructions: str, content: dict[str, Any], schema: Schema) -> object:
+        """Return the reply, which should follow the schema but is not trusted to."""
 
 
 # Asking the model
 
 
-def has_key():
+def has_key() -> bool:
+    """Return True if a key has been set up, so that a model can be asked."""
     return config.OPENAI_API_KEY not in ("", "your_key_here")
 
 
-def explain(code, kind=None):
+def explain(code: str | None, kind: str | None = None) -> str:
     """Turn an error from OpenAI into a message for the reader."""
     if code in SPENDING_CODES or kind in SPENDING_CODES:
-        return ("Written answers are paused because the spending limit has been reached. "
-                "You can still search and read the minutes.")
+        return (
+            "Written answers are paused because the spending limit has been reached. "
+            "You can still search and read the minutes."
+        )
     return "The AI model returned an error. Please try again later."
 
 
 class Model:
     """Sends requests to the AI model and counts the tokens used."""
 
-    def __init__(self, name=None, client=None):
+    def __init__(self, name: str | None = None, client: openai.OpenAI | None = None) -> None:
         self.name = name or config.LLM_MODEL
+        # A request that ran out of time may still be charged for, so it is not sent again.
         self.client = client or openai.OpenAI(
-            api_key=config.OPENAI_API_KEY, timeout=TIMEOUT_SECONDS, max_retries=1
+            api_key=config.OPENAI_API_KEY, timeout=TIMEOUT_SECONDS, max_retries=0
         )
         self.input_tokens = 0
         self.output_tokens = 0
 
-    def ask(self, instructions, content, schema):
-        """Return the model's reply as a dictionary that follows the schema.
+    def ask(self, instructions: str, content: dict[str, Any], schema: Schema) -> object:
+        """Return the model's reply, read from JSON.
 
         The instructions and the minutes travel separately. The minutes are sent as JSON,
         so nothing written in them can look like the end of the content. The model is given
         no tools, so all it can do is return text. With store set to False, OpenAI does not
         save the reply for later use, though it can keep safety logs for up to 30 days.
         """
+        message = json.dumps(content, ensure_ascii=False)
+        if len(message) > MAX_CONTENT_CHARACTERS:
+            raise AnswerError("These minutes are too long to send to the AI model.")
         try:
             reply = self.client.responses.create(
                 model=self.name,
                 instructions=instructions,
-                input=json.dumps(content, ensure_ascii=False),
+                input=message,
                 max_output_tokens=MAX_REPLY_TOKENS,
                 reasoning={"effort": "medium"},
                 store=False,
                 text={
                     "format": {
-                        "type": "json_schema", "name": "reply", "strict": True, "schema": schema
+                        "type": "json_schema",
+                        "name": "reply",
+                        "strict": True,
+                        "schema": schema,
                     }
                 },
             )
@@ -150,10 +196,10 @@ class Model:
         except openai.APIConnectionError as error:
             raise AnswerError("The AI model could not be reached. Please try again.") from error
         except openai.APIError as error:
-            message = explain(error.code, error.type)
-            if isinstance(error, openai.RateLimitError) and message == explain(None):
-                message = "The AI model is busy. Please try again in a minute."
-            raise AnswerError(message) from error
+            reason = explain(error.code, error.type)
+            if isinstance(error, openai.RateLimitError) and reason == explain(None):
+                reason = "The AI model is busy. Please try again in a minute."
+            raise AnswerError(reason) from error
 
         if reply.usage:
             self.input_tokens += reply.usage.input_tokens
@@ -161,7 +207,7 @@ class Model:
         return read_reply(reply)
 
 
-def read_reply(reply):
+def read_reply(reply: Response) -> object:
     """Return the contents of a finished reply. Never use part of an unfinished one."""
     if reply.status == "incomplete":
         raise AnswerError("The reply was cut off before the end, so it is not shown.")
@@ -176,11 +222,12 @@ def read_reply(reply):
         raise AnswerError(UNREADABLE) from error
 
 
-def read_prompt(name):
+def read_prompt(name: str) -> str:
+    """Return the instructions for the model from a file in prompts/."""
     return (PROMPTS_DIR / name).read_text(encoding="utf-8")
 
 
-def describe_items(numbered):
+def describe_items(numbered: dict[int, Record]) -> list[dict[str, Any]]:
     """Return the agenda items as the model sees them.
 
     The council and date are included so that the model can tell which council an item is
@@ -202,98 +249,31 @@ def describe_items(numbered):
 # Checking the reply
 
 
-def plain(text):
-    """Even out spacing, capitals and the style of quotation marks. Change nothing else."""
-    for style, simple in (("‘", "'"), ("’", "'"), ("“", '"'), ("”", '"')):
-        text = text.replace(style, simple)
-    return " ".join(text.split()).casefold()
+def check_entry(
+    entry: object, text_name: str, numbered: dict[int, Record]
+) -> tuple[int, Claim] | str:
+    """Return the item number and the claim, or the reason why the claim was removed."""
+    if not isinstance(entry, dict):
+        return "it is not in the right form"
+    number, quote, text = entry.get("item"), entry.get("quote"), entry.get(text_name)
+    # Python counts True and 1.0 as equal to 1, so the type is checked exactly.
+    if type(number) is not int or not isinstance(quote, str) or not isinstance(text, str):
+        return "it is not in the right form"
+    record = numbered.get(number)
+    if record is None:
+        return "it points to an item that was not sent"
+    passage = checks.find_passage(quote, record)
+    if passage is None:
+        return "its quote is not in the minutes, or is too short or too long"
+    problem = checks.find_problem(text, record)
+    if problem:
+        return problem
+    beside = checks.unsupported_detail(text, passage, record["meeting_date"]) is None
+    return number, Claim(text.strip(), passage, record, beside)
 
 
-def quote_is_in(quote, text):
-    """Return True if the quote appears in the text, word for word."""
-    quote, text = plain(quote), plain(text)
-    if not quote:
-        return False
-    if len(quote.split()) < SHORTEST_QUOTE and quote != text:
-        return False
-    # The quote must not start or stop partway through a word or a number such as 15,000.
-    pattern = rf"(?<!\w)(?<!\d[.,]){re.escape(quote)}(?!\w)(?![.,]\d)"
-    return re.search(pattern, text) is not None
-
-
-MONTHS = (
-    "january february march april may june july august september october november december"
-).split()
-MONTH = f"({'|'.join(MONTHS)})"
-
-
-def dates_in(text):
-    """Return the (day, month) pairs, (month, year) pairs and years written in the text."""
-    text = text.casefold()
-    days, months, years = set(), set(), set()
-
-    def add(day, month, year):
-        month = MONTHS.index(month) + 1 if month in MONTHS else int(month)
-        if day:
-            days.add((int(day), month))
-        if year:
-            year = int(year) + (2000 if len(year) == 2 else 0)
-            months.add((month, year))
-            years.add(year)
-
-    for day, month, year in re.findall(
-        rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?{MONTH}\b(?:,?\s+(\d{{4}})\b)?", text
-    ):
-        add(day, month, year)
-    for month, day, year in re.findall(
-        rf"\b{MONTH}\s+(\d{{1,2}})(?:st|nd|rd|th)?\b(?:,?\s+(\d{{4}})\b)?", text
-    ):
-        add(day, month, year)
-    for month, year in re.findall(rf"\b{MONTH},?\s+(\d{{4}})\b", text):
-        add(None, month, year)
-    for day, month, year in re.findall(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4}|\d{2})\b", text):
-        add(day, month, year)
-    for year, month, day in re.findall(r"\b(\d{4})-(\d{2})-(\d{2})\b", text):
-        add(day, month, year)
-    years.update(int(year) for year in re.findall(r"(?<![\d,£])((?:19|20)\d{2})(?![\d,])", text))
-    return days, months, years
-
-
-def dates_are_in(claim, record):
-    """Return True if every date in the claim is in the item, or is the meeting's own date.
-
-    Minutes often leave the year out, so a day and month may take the year of the meeting.
-    """
-    claim_days, claim_months, claim_years = dates_in(claim)
-    days, months, years = dates_in(
-        f"{record['item_title']}\n{item_text(record)}\n{record['meeting_date']}"
-    )
-    meeting_year = int(record["meeting_date"][:4])
-    months |= {(month, meeting_year) for _, month in days}
-    return claim_days <= days and claim_months <= months and claim_years <= years
-
-
-def check_entry(entry, text_name, numbered):
-    """Return (claim, None) if the entry passes every check, or (None, reason) if not."""
-    try:
-        text, quote, number = entry[text_name], entry["quote"], entry["item"]
-        if not text.strip():
-            return None, "it is empty"
-        record = numbered.get(number)
-        if record is None:
-            return None, "it points to an item that was not sent"
-        if not quote_is_in(quote, item_text(record)):
-            return None, "its quote is not in the minutes"
-    except (KeyError, TypeError, AttributeError):
-        return None, "it is not in the right form"
-    if re.search(r"https?:|www\.", text, re.IGNORECASE):
-        return None, "it contains a link"
-    if not dates_are_in(text, record):
-        return None, "it contains a date that is not in the minutes"
-    return Claim(text.strip(), " ".join(quote.split()), record), None
-
-
-def entries_in(reply, name):
+def entries_in(reply: object, name: str) -> list[object]:
+    """Return the list of claims or summaries in a reply. A reply without one is an error."""
     entries = reply.get(name) if isinstance(reply, dict) else None
     if not isinstance(entries, list):
         raise AnswerError(UNREADABLE)
@@ -303,11 +283,8 @@ def entries_in(reply, name):
 # The two modes
 
 
-def answer_question(question, records, model):
-    """Answer a question from the agenda items that the search found.
-
-    An answer with no claims means that these items do not answer the question.
-    """
+def answer_question(question: str, records: list[Record], model: LanguageModel) -> Answer:
+    """Answer a question from the agenda items that the search found."""
     if not records:
         return Answer()
     numbered = dict(enumerate(records, start=1))
@@ -317,26 +294,31 @@ def answer_question(question, records, model):
         ANSWER_SCHEMA,
     )
     entries = entries_in(reply, "claims")
+    answered = reply.get("answered") if isinstance(reply, dict) else None
+    if answered is False:
+        return Answer()
+    if answered is not True or not entries:
+        raise AnswerError(UNREADABLE)
+
     answer = Answer()
-    if reply.get("answered") is not True:
-        return answer
     for entry in entries:
-        claim, reason = check_entry(entry, "claim", numbered)
-        if claim:
-            answer.claims.append(claim)
+        result = check_entry(entry, "claim", numbered)
+        if isinstance(result, str):
+            answer.removed.append((entry, result))
         else:
-            answer.removed.append((entry, reason))
+            answer.claims.append(result[1])
     return answer
 
 
-def summarise_meeting(records, model):
+def summarise_meeting(records: list[Record], model: LanguageModel) -> Summary:
     """Summarise every agenda item of one meeting.
 
     The whole meeting is sent at once, with nothing cut off. Items that come back without a
     usable summary are sent once more. Any still without one are listed as missing.
     """
     numbered = dict(enumerate(records, start=1))
-    found, removed = {}, []
+    found: dict[int, Claim] = {}
+    removed: list[Removed] = []
     waiting = numbered
     for _ in range(2):
         if not waiting:
@@ -347,11 +329,11 @@ def summarise_meeting(records, model):
             MEETING_SCHEMA,
         )
         for entry in entries_in(reply, "items"):
-            claim, reason = check_entry(entry, "summary", waiting)
-            if claim:
-                found.setdefault(entry["item"], claim)
+            result = check_entry(entry, "summary", waiting)
+            if isinstance(result, str):
+                removed.append((entry, result))
             else:
-                removed.append((entry, reason))
+                found.setdefault(*result)
         waiting = {number: record for number, record in numbered.items() if number not in found}
     return Summary(
         claims=[found[number] for number in sorted(found)],
