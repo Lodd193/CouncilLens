@@ -9,8 +9,9 @@ in `PLAN.md`.
 |---|---|---|
 | 1 | Settings and collector for Sandwell Cabinet | Done |
 | 2 | Tests that use a saved copy of the feed | Done |
-| 3 | Wolverhampton Cabinet | Next |
-| 4 to 9 | See `PLAN.md` | To do |
+| 3 | Wolverhampton Cabinet | Done |
+| 4 | Search by keyword and by meaning, and a one-command rebuild | Next |
+| 5 to 9 | See `PLAN.md` | To do |
 
 The collector now saves the correct date for each meeting. The app still uses the old
 PDF files, so its dates stay wrong until step 4. Reading a whole meeting still stops
@@ -123,3 +124,8 @@ a separate `modules/extractor.py` as the original plan sketched.
 ### 2026-12-29
 - Built step 2: tests for the collector that use a small copy of the feed with invented minutes, and need no internet
 - Checked the tests by breaking the collector on purpose in 13 ways, five of them to do with dates. The first run missed one fault, a different meeting being returned, so that test was tightened. All 13 are now caught
+- Merged step 2 into the main version
+- Built step 3: added Wolverhampton Cabinet by changing the settings file only. No code changed
+- Ran the collector on all 80 listed Wolverhampton meetings: 71 saved, holding 852 agenda items, and 9 skipped. Every saved date matches the council's own list, and no text was lost
+- Collected Sandwell again and got the same results as before
+- Found that Wolverhampton takes about 15 minutes to collect, against four for Sandwell, because its feed answers more slowly
