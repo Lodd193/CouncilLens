@@ -145,3 +145,5 @@ a separate `modules/extractor.py` as the original plan sketched.
 | When does Wolverhampton aim to be carbon neutral? | Missed: 43rd, and only the first 10 are shown |
 | What did the council decide about a new airport? | No answer exists, but unrelated items were listed |
 | How much does a parking permit cost in Birmingham? | No answer exists, but items from other councils were listed |
+
+- Set up a fresh copy by following the README. It took about 20 minutes and gave the same search results as the first build
