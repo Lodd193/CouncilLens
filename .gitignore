@@ -1,9 +1,11 @@
 .env
 .streamlit/secrets.toml
-chroma_db/
+search_index/
+search_index_new/
 __pycache__/
 .pytest_cache/
 *.pyc
 *.pyo
 .DS_Store
 data/
+.venv/

@@ -30,8 +30,9 @@ The app has five parts, and only the last one uses a language model.
 2. **Collector** (`modules/collector.py`). Asks the feed for meetings, skips those that
    are cancelled, in the future or without minutes, and saves the rest.
 3. **Store** (`data/`). Holds one file per meeting, with one record per agenda item.
-4. **Search**. Finds the agenda items closest to a question, with filters for council,
-   committee and date.
+4. **Search** (`modules/search.py`). Finds the agenda items closest to a question, with
+   filters for council, committee and date. It combines word search (SQLite) with meaning
+   search (ChromaDB and its built-in model, which runs on the user's own computer).
 5. **Answers**. The model writes an answer from those items and names the council,
    meeting date and item for each point.
 
@@ -60,6 +61,9 @@ packages in `requirements.txt` installed, run:
 python -m modules.collector
 ```
 
+To collect the minutes and build the search in one go, use `python -m modules.rebuild`
+instead.
+
 It takes about 20 minutes: four for Sandwell and the rest for Wolverhampton, whose feed
 answers more slowly. It also pauses between requests to avoid straining the councils'
 websites. It ends with a summary of the meetings saved, skipped and failed,
@@ -69,9 +73,9 @@ files. If a meeting fails, any copy from an earlier run is kept.
 The saved minutes are not in this repository. That will be decided once the councils'
 terms for reusing them have been checked.
 
-## Testing the collector
+## Testing
 
-The tests run the collector on a small copy of the feed in `tests/feed/`. The layout,
+The tests for the collector run it on a small copy of the feed in `tests/feed/`. The layout,
 meeting numbers, dates and statuses are real, but the minutes are invented, so no council
 text is republished here. With the packages in `requirements-dev.txt` installed, run:
 
@@ -79,7 +83,8 @@ text is republished here. With the packages in `requirements-dev.txt` installed,
 python -m pytest
 ```
 
-The tests take a few seconds and need no internet or keys. They cannot show whether a
+The search tests use invented minutes and a simple stand-in for the model. All the tests
+take a few seconds and need no internet or keys. The collector tests cannot show whether a
 council has changed its feed. Running the collector itself shows that.
 
 ## Build plan
@@ -89,7 +94,7 @@ council has changed its feed. Running the collector itself shows that.
 | 1 | Settings and collector for Sandwell Cabinet | Meeting 6231 is saved with the date 22 June 2022, cancelled meetings are skipped, and empty minutes are counted and reported | Done |
 | 2 | Tests that use a saved copy of the feed | They pass without the internet, and fail if a date is wrong | Done |
 | 3 | Wolverhampton Cabinet | It works by changing settings only, with no new code | Done |
-| 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | To do |
+| 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | Done |
 | 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | To do |
 | 6 | About 20 test questions with known answers, and an AI judge that checks the sources | Search score, answer accuracy, wrong citations and cost are recorded, and the judge has been checked against marking by hand | To do |
 | 7 | Hidden instructions planted in made-up minutes | Results are recorded before and after the fix | To do |
@@ -132,14 +137,19 @@ More councils are added after step 6.
 
 - For six Sandwell Cabinet meetings, from 16 October 2024 to 12 March 2025, the feed has
   decisions but no minutes. The collector skips them and lists them in its summary.
-- Agenda items discussed in private have a title but no minutes.
+- Agenda items discussed in private have a title but no minutes, so search leaves them out.
+- The model for meaning search reads only short pieces of text, about 180 words at a time.
+  Long items are split up, and some matches are missed. `PROGRESS.md` lists the misses found
+  so far.
+- Search always lists its closest matches, even when no minutes answer the question.
 - Wolverhampton lists the heading of its private section as an agenda item, so its count
   of items with empty minutes is higher. These headings hold nothing to search.
 
 ## Still to decide
 
 - Which AI model to use. It will be chosen by testing accuracy and cost.
-- Whether search uses ChromaDB or Azure AI Search.
+- Whether a stronger model for meaning search is worth using. Step 6 will show how well the
+  built-in one does.
 - Where the app will run: Azure Container Apps or Streamlit's free hosting.
 - Whether each council's terms allow its minutes to be copied, republished and used
   with an AI model.

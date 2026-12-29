@@ -10,12 +10,12 @@ in `PLAN.md`.
 | 1 | Settings and collector for Sandwell Cabinet | Done |
 | 2 | Tests that use a saved copy of the feed | Done |
 | 3 | Wolverhampton Cabinet | Done |
-| 4 | Search by keyword and by meaning, and a one-command rebuild | Next |
-| 5 to 9 | See `PLAN.md` | To do |
+| 4 | Search by keyword and by meaning, and a one-command rebuild | Done |
+| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Next |
+| 6 to 9 | See `PLAN.md` | To do |
 
-The collector now saves the correct date for each meeting. The app still uses the old
-PDF files, so its dates stay wrong until step 4. Reading a whole meeting still stops
-early on long ones until step 5.
+The app now searches the new records and shows the correct date for each meeting. It lists
+matching minutes only. Written answers, and reading a whole meeting, come back in step 5.
 
 ---
 
@@ -129,3 +129,22 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Ran the collector on all 80 listed Wolverhampton meetings: 71 saved, holding 852 agenda items, and 9 skipped. Every saved date matches the council's own list, and no text was lost
 - Collected Sandwell again and got the same results as before
 - Found that Wolverhampton takes about 15 minutes to collect, against four for Sandwell, because its feed answers more slowly
+- Merged step 3 into the main version
+- Built step 4: word search and meaning search combined, a one-command rebuild, a new search page and a README
+- Removed the old PDF downloader, the five sample PDFs and the July search code
+- Tried 10 questions on the real minutes. Eight had a known answer, and the results are below. Nothing was tuned afterwards
+
+| Question | Place of the right item |
+|---|---|
+| How will residents be told about the new local plan for Sandwell? | 1st |
+| Who is taking over the old building in Victoria Park? | 1st |
+| Is the Sea Cadets' building being handed over to them? | 1st |
+| What is happening to the old eye hospital? | 1st |
+| How much did the Microsoft server licences cost? | 2nd |
+| What is the council doing about badly run shared houses? | 4th |
+| Which rules cover trading standards across the four Black Country councils? | 4th |
+| When does Wolverhampton aim to be carbon neutral? | Missed: 43rd, and only the first 10 are shown |
+| What did the council decide about a new airport? | No answer exists, but unrelated items were listed |
+| How much does a parking permit cost in Birmingham? | No answer exists, but items from other councils were listed |
+
+- Set up a fresh copy by following the README. It took about 20 minutes and gave the same search results as the first build
