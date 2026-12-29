@@ -14,10 +14,12 @@ with them.
 
 ## Text from the councils
 
-The collector keeps only what a reader could see on the council's page. It leaves out:
+The collector removes the common ways of hiding text in a council's page. It cannot find them
+all, because only a web browser that draws the page knows what can be seen. It leaves out:
 
-- comments, scripts, styles, and parts marked as hidden or given no size
-- characters that take up no space, which can split a word or carry a hidden message
+- comments, scripts, styles, and parts marked as hidden, fully see-through or in letters of no
+  size
+- most characters that take up no space, which can split a word or carry a hidden message
 
 Wide, narrow and styled letters and digits are changed to ordinary ones, so that a disguised
 date or figure can be checked. The usual method for this, Unicode's NFKC form, is not used in
@@ -25,8 +27,20 @@ full because it changes figures: "5½%" becomes "51⁄2%". Fractions, raised dig
 kept as published. The summary of each run counts what was left out. The points that the AI
 model writes are cleaned in the same way before they are checked.
 
-It cannot find text hidden by a page's separate style sheet, or by its colour, such as white
-letters on white. That text is saved as minutes.
+A reviewer tried 41 ways of hiding a sentence. The collector removed 20 and missed 21. What it
+misses is saved as minutes, so the model can read and quote it. These kinds got through:
+
+- text hidden by a page's separate style sheet
+- white letters on a white page, and see-through letters
+- letters that are tiny or very faint, but not quite invisible
+- text moved off the edge of the screen
+- text in a box with no height or width, or cut away or shrunk to nothing
+- text inside parts of a page that browsers show differently or not at all, such as a closed
+  "details" section, a form box, or the spare text of an embedded page or picture
+
+Three rare characters that look blank are also kept (U+3164, U+2800 and U+034F). The check on
+figures does not read circled or raised digits, such as "①⑤" or "¹⁵", so it lets through a
+point that contains them. `PLAN.md` lists what is planned for these before the app goes online.
 
 ## The AI model
 

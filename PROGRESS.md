@@ -166,4 +166,5 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Fixed all of these, then broke the code on purpose in 60 ways, including the 13 that were missed. The first run missed three: two tests were added, and the third showed that a line was not needed, so it was removed
 - Moved to Streamlit 1.69.0, pillow 13.0.0 and pyarrow 26.0.1. Known problems in the installed packages fell from 52 to nine, none of which has a fix. Looked at both pages of the app at computer and phone width, with a stand-in for the AI model
 - Listed in `PLAN.md` the 17 things that are missing before the app goes online
-- Collected both councils again with the new collector. All 1,707 items are the same as before, no meeting was deleted, and no hidden text or unseen characters were found
+- Collected both councils again with the new collector. All 1,707 items are the same as before, no meeting was deleted, and none of the hidden text or unseen characters it looks for were found
+- Had the fixes checked. The reviewer planted 37 more faults and the tests missed one. They also hid a sentence in 41 ways, and the collector removed 20. `SECURITY.md` now says what gets through, and `PLAN.md` lists what is left to do

@@ -29,7 +29,8 @@ The app has five parts, and only the last one uses a language model.
    committee numbers.
 2. **Collector** (`modules/collector.py`). Asks the feed for meetings, skips those that
    are cancelled, in the future or without minutes, and saves the rest. It deletes a saved
-   meeting that the council no longer lists, and leaves out text that a reader could not see.
+   meeting that the council no longer lists, and leaves out the common kinds of
+   hidden text.
 3. **Store** (`data/`). Holds one file per meeting, with one record per agenda item.
 4. **Search** (`modules/search.py`). Finds the agenda items closest to a question, with
    filters for council, committee and date. It combines word search (SQLite) with meaning
@@ -176,6 +177,7 @@ against the minutes, and the search is not tuned, or tried on them, until they a
   sentence is in the minutes.
 
 - Text hidden in ways the collector does not look for, such as white letters on a white page.
+  `SECURITY.md` lists the kinds that are known to get through.
 
 ## Needed before the app goes online
 
@@ -201,6 +203,15 @@ person or tool writing the code. "Project owner" means the person who runs the p
 | 15. A test with several visitors at once | Build | Step 9, before it is online |
 | 16. Streamlit's own menu and Deploy button hidden (`toolbarMode = "viewer"`) | Build | Step 9, before it is online |
 | 17. A check by a person on a real phone and with a screen reader, a licence, and a short page of terms | Project owner, drafted by build | Licence: step 8. The rest: step 9, before it is online |
+
+The check of the fixes for that review added these:
+
+| What is missing | Owner | Needed by |
+|---|---|---|
+| 18. A limit on deleting. A list from the council that is valid but cut short deletes every saved meeting that is not on it. The next good run brings them back. Refuse to delete more than about a quarter of the saved meetings in one run, name them, and report a failure | Build | Step 9, before collecting runs on a schedule |
+| 19. Circled and raised digits in a point refused, because the figure check does not read them, and three rare blank characters removed | Build | Step 9, before it is online |
+| 20. A test that the collector reports a file it could not delete and carries on | Build | Step 9, with item 18 |
+| 21. A look at the upgraded app on a real phone. Streamlit 1.69.0 outlines the boxes, makes some text slightly smaller and adds a calendar icon | Project owner | Step 9, before it is online |
 
 Also open from the review, and not needed for going online:
 
