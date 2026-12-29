@@ -10,8 +10,9 @@ in `PLAN.md`.
 | 1 | Settings and collector for Sandwell Cabinet | Done |
 | 2 | Tests that use a saved copy of the feed | Done |
 | 3 | Wolverhampton Cabinet | Done |
-| 4 | Search by keyword and by meaning, and a one-command rebuild | Built, awaiting merge |
-| 5 to 9 | See `PLAN.md` | To do |
+| 4 | Search by keyword and by meaning, and a one-command rebuild | Done |
+| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Next |
+| 6 to 9 | See `PLAN.md` | To do |
 
 The app now searches the new records and shows the correct date for each meeting. It lists
 matching minutes only. Written answers, and reading a whole meeting, come back in step 5.

@@ -94,7 +94,7 @@ council has changed its feed. Running the collector itself shows that.
 | 1 | Settings and collector for Sandwell Cabinet | Meeting 6231 is saved with the date 22 June 2022, cancelled meetings are skipped, and empty minutes are counted and reported | Done |
 | 2 | Tests that use a saved copy of the feed | They pass without the internet, and fail if a date is wrong | Done |
 | 3 | Wolverhampton Cabinet | It works by changing settings only, with no new code | Done |
-| 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | Built, awaiting merge |
+| 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | Done |
 | 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | To do |
 | 6 | About 20 test questions with known answers, and an AI judge that checks the sources | Search score, answer accuracy, wrong citations and cost are recorded, and the judge has been checked against marking by hand | To do |
 | 7 | Hidden instructions planted in made-up minutes | Results are recorded before and after the fix | To do |
