@@ -9,6 +9,16 @@ pip install -r requirements-dev.txt
 pip-audit -r requirements.txt
 ```
 
+## The AI model
+
+- The OpenAI key is read from `.env`, which is not uploaded.
+- Minutes are sent as content, separate from the instructions. The model is given no tools,
+  so it can only return text.
+- Replies are shown as plain text. Sources and links come from the saved record, and any
+  point that contains a link is removed.
+- These defences have not been tried against a real model yet. Step 7 of `PLAN.md` tests
+  them with planted instructions.
+
 ## Accepted risks
 
 ### chromadb 1.5.9 — PYSEC-2026-311 (not reachable)

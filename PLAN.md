@@ -33,8 +33,8 @@ The app has five parts, and only the last one uses a language model.
 4. **Search** (`modules/search.py`). Finds the agenda items closest to a question, with
    filters for council, committee and date. It combines word search (SQLite) with meaning
    search (ChromaDB and its built-in model, which runs on the user's own computer).
-5. **Answers**. The model writes an answer from those items and names the council,
-   meeting date and item for each point.
+5. **Answers** (`modules/answers.py`). The model writes short points from those items, each
+   with a quote. The app checks the quote and shows the council, meeting date and item.
 
 The model never supplies a date or a link. The app copies both from the record.
 
@@ -83,7 +83,7 @@ text is republished here. With the packages in `requirements-dev.txt` installed,
 python -m pytest
 ```
 
-The search tests use invented minutes and a simple stand-in for the model. All the tests
+The search and answer tests use invented minutes and stand-ins for the models. All the tests
 take a few seconds and need no internet or keys. The collector tests cannot show whether a
 council has changed its feed. Running the collector itself shows that.
 
@@ -95,7 +95,7 @@ council has changed its feed. Running the collector itself shows that.
 | 2 | Tests that use a saved copy of the feed | They pass without the internet, and fail if a date is wrong | Done |
 | 3 | Wolverhampton Cabinet | It works by changing settings only, with no new code | Done |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | Done |
-| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | To do |
+| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | Built, not yet tried with a real model |
 | 6 | About 20 test questions with known answers, and an AI judge that checks the sources | Search score, answer accuracy, wrong citations and cost are recorded, and the judge has been checked against marking by hand | To do |
 | 7 | Hidden instructions planted in made-up minutes | Results are recorded before and after the fix | To do |
 | 8 | README, licence and standard documents | They match the portfolio's documentation standard | To do |
@@ -110,12 +110,22 @@ building anything. A council fits if:
 
 More councils are added after step 6.
 
-### What step 5 will include
+### What step 5 includes
 
 - A drop-down to choose the council, starting with Sandwell and Wolverhampton. It lists
-  only councils whose minutes have been collected and checked.
-- A check, made by ordinary code, that any words quoted in an answer appear in the
+  only councils whose minutes have been collected. A council is added to the settings only
+  after its minutes have been checked.
+- A check, made by ordinary code, that the words quoted in an answer appear in the
   minutes it cites.
+- A reply that says so when the minutes found don't answer the question.
+- A second mode that sends a whole meeting at once, with nothing cut off, and checks that
+  every agenda item with text has a summary.
+- Minutes are sent as content, apart from the instructions, and the model has no tools.
+- A plain message when the spending limit is reached.
+
+The tests use stand-in replies, so they show what the app does with a reply but not how good
+the real replies are. `python -m modules.live_check` tries the real model. Step 5 is done
+once that has passed.
 
 ### How step 6 will be tested
 
@@ -142,17 +152,22 @@ More councils are added after step 6.
   Long items are split up, and some matches are missed. `PROGRESS.md` lists the misses found
   so far.
 - Search always lists its closest matches, even when no minutes answer the question.
+- An answer uses only the ten closest agenda items. If search misses the right one, the app
+  can wrongly say that it found no answer.
+- The checks prove that quoted words are in the minutes, not that they support the point.
 - Wolverhampton lists the heading of its private section as an agenda item, so its count
   of items with empty minutes is higher. These headings hold nothing to search.
 
 ## Still to decide
 
-- Which AI model to use. It will be chosen by testing accuracy and cost.
+- Which AI model to use. The starting model is OpenAI's `gpt-6-luna`, chosen for its low
+  price. The scores in step 6 decide whether it stays.
 - Whether a stronger model for meaning search is worth using. Step 6 will show how well the
   built-in one does.
 - Where the app will run: Azure Container Apps or Streamlit's free hosting.
 - Whether each council's terms allow its minutes to be copied, republished and used
-  with an AI model.
+  with an AI model. Both councils' sites say no to training AI models, and do not mention
+  using their text to answer questions. This must be settled before step 9.
 
 ## Care with the content
 

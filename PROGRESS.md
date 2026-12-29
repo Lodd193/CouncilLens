@@ -11,11 +11,11 @@ in `PLAN.md`.
 | 2 | Tests that use a saved copy of the feed | Done |
 | 3 | Wolverhampton Cabinet | Done |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | Done |
-| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Next |
+| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Built, not yet tried with a real model |
 | 6 to 9 | See `PLAN.md` | To do |
 
-The app now searches the new records and shows the correct date for each meeting. It lists
-matching minutes only. Written answers, and reading a whole meeting, come back in step 5.
+The app searches the new records and shows the correct date for each meeting. Written
+answers, and reading a whole meeting, have been tested with stand-in replies only.
 
 ---
 
@@ -148,3 +148,9 @@ a separate `modules/extractor.py` as the original plan sketched.
 | How much does a parking permit cost in Birmingham? | No answer exists, but items from other councils were listed |
 
 - Set up a fresh copy by following the README. It took about 20 minutes and gave the same search results as the first build
+- Merged step 4 into the main version
+- Built step 5: written answers with checked quotes, a reply for when there is no answer, and a mode that reads a whole meeting. It uses OpenAI's `gpt-6-luna`
+- Removed the two July prompts, which asked the model to write the sources itself
+- Checked the new tests by breaking the code on purpose in 22 ways. All 22 were caught
+- Took a real passage of up to 15 words from each of the 1,541 agenda items with text. The quote check accepted all of them
+- No request has been sent to a real model yet. How well it answers, follows the quote rule and ignores planted instructions is unknown

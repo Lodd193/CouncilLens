@@ -215,6 +215,26 @@ class SearchIndex:
         )
         return [(row["council"], row["committee"]) for row in rows]
 
+    def meetings(self, council=None, committee=None):
+        """Return the meetings in the index, newest first."""
+        rows = self.connection.execute(
+            "SELECT council, committee, meeting_id, meeting_date, count(*) AS items FROM items "
+            "WHERE (?1 IS NULL OR council = ?1) AND (?2 IS NULL OR committee = ?2) "
+            "GROUP BY council, committee, meeting_id "
+            "ORDER BY meeting_date DESC, council, committee, meeting_id",
+            [council, committee],
+        )
+        return [dict(row) for row in rows]
+
+    def meeting_items(self, council, committee, meeting_id):
+        """Return every agenda item of one meeting that has text, in the council's order."""
+        rows = self.connection.execute(
+            "SELECT * FROM items WHERE council = ? AND committee = ? AND meeting_id = ? "
+            "ORDER BY rowid",
+            [council, committee, meeting_id],
+        )
+        return [dict(row) for row in rows]
+
     def date_range(self):
         """Return the earliest and latest meeting dates in the index."""
         return tuple(
