@@ -1,0 +1,534 @@
+{
+  "status": "draft",
+  "questions": [
+    {
+      "number": 1,
+      "kind": "one item",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "Where does Sandwell Council keep the salt it uses on icy roads?",
+      "facts": [
+        {
+          "fact": "At the Taylors Lane Depot in Oldbury.",
+          "items": [
+            8747,
+            1028,
+            10619
+          ]
+        }
+      ],
+      "note": "The same depot is named in three yearly plans. Any one of them is enough."
+    },
+    {
+      "number": 2,
+      "kind": "one item",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "Which firms did Sandwell pick in 2021 to mend council house roofs?",
+      "facts": [
+        {
+          "fact": "Hardyman Group, Roy Hankinson, and IJS Roofing and Building.",
+          "items": [
+            802
+          ]
+        }
+      ]
+    },
+    {
+      "number": 3,
+      "kind": "one item",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "How many homes could be built around Rolfe Street in Smethwick?",
+      "facts": [
+        {
+          "fact": "Either more than 600 or up to 660.",
+          "items": [
+            3304,
+            3936
+          ]
+        }
+      ],
+      "note": "The plan put out for comment in January 2023 gives the higher figure. The approved plan gives both."
+    },
+    {
+      "number": 4,
+      "kind": "one item",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "What has replaced the Household Support Fund in Sandwell, and how long will it last?",
+      "facts": [
+        {
+          "fact": "The Crisis and Resilience Fund.",
+          "items": [
+            10213
+          ]
+        },
+        {
+          "fact": "It runs for three years, from 1 April 2026 to 31 March 2029.",
+          "items": [
+            10213
+          ]
+        }
+      ]
+    },
+    {
+      "number": 5,
+      "kind": "one item",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "How many flats are planned for City Centre West in Wolverhampton, and how long will they take?",
+      "facts": [
+        {
+          "fact": "About 800 to 1,000 flats.",
+          "items": [
+            174565
+          ]
+        },
+        {
+          "fact": "Over the next 10 to 15 years.",
+          "items": [
+            174565
+          ]
+        }
+      ]
+    },
+    {
+      "number": 6,
+      "kind": "one item",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "What share of Wolverhampton's schools were rated Good or Outstanding in 2024?",
+      "facts": [
+        {
+          "fact": "92%.",
+          "items": [
+            174094,
+            167236
+          ]
+        }
+      ],
+      "note": "Other years have other figures: 86% in 2021 and 97% in 2026. Giving one of those as the 2024 figure is wrong."
+    },
+    {
+      "number": 7,
+      "kind": "one item",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "How many cycle routes in Wolverhampton are in the Black Country walking and cycling plan?",
+      "facts": [
+        {
+          "fact": "Seven.",
+          "items": [
+            182739
+          ]
+        }
+      ]
+    },
+    {
+      "number": 8,
+      "kind": "one item",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "Why did Wolverhampton say in 2023 that it couldn't help Sandwell find land for new homes?",
+      "facts": [
+        {
+          "fact": "Wolverhampton expected to be well short of land for its own housing.",
+          "items": [
+            152043
+          ]
+        }
+      ],
+      "note": "It also had only about enough employment land for itself. That can be added but is not needed."
+    },
+    {
+      "number": 9,
+      "kind": "one item",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "Did Wolverhampton Council back carrying on the Bilston Business Improvement District?",
+      "facts": [
+        {
+          "fact": "Yes. In December 2025 it agreed to use its own vote in favour.",
+          "items": [
+            199022
+          ]
+        }
+      ],
+      "note": "The vote depended on a check of the legal position first. The result of the ballot is not in the minutes."
+    },
+    {
+      "number": 10,
+      "kind": "several meetings",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "How has the yearly management fee for Sandwell's leaseholders gone up since 2022?",
+      "facts": [
+        {
+          "fact": "£104.10 for 2022/23.",
+          "items": [
+            1258,
+            3100
+          ]
+        },
+        {
+          "fact": "£115.66 for 2023/24.",
+          "items": [
+            3100,
+            4778
+          ]
+        },
+        {
+          "fact": "£124.57 for 2024/25.",
+          "items": [
+            4778
+          ]
+        },
+        {
+          "fact": "£175.15 from April 2026, up from £167.13.",
+          "items": [
+            8585
+          ]
+        }
+      ]
+    },
+    {
+      "number": 11,
+      "kind": "several meetings",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "How did Sandwell bring in its borough-wide smoke control area, and when did the rules start?",
+      "facts": [
+        {
+          "fact": "In October 2021 the Cabinet backed the idea and a six-week public consultation.",
+          "items": [
+            991
+          ]
+        },
+        {
+          "fact": "In September 2022, after the consultation, it asked the full Council to declare the area.",
+          "items": [
+            2776
+          ]
+        },
+        {
+          "fact": "The rules started on 1 July 2024.",
+          "items": [
+            5020
+          ]
+        }
+      ]
+    },
+    {
+      "number": 12,
+      "kind": "several meetings",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "What happened to Sandwell's contracts for taking children with special needs to school in 2021 and 2022?",
+      "facts": [
+        {
+          "fact": "In June 2021 the decision on new contracts was put off after concerns were raised.",
+          "items": [
+            288,
+            572
+          ]
+        },
+        {
+          "fact": "In July 2021 the existing contracts were kept going until 23 February 2022.",
+          "items": [
+            572
+          ]
+        },
+        {
+          "fact": "In January 2022 the bidding process was abandoned, and the existing contracts were extended to 21 July 2022.",
+          "items": [
+            1406
+          ]
+        }
+      ]
+    },
+    {
+      "number": 13,
+      "kind": "several meetings",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "How much have council rents in Wolverhampton gone up each April since 2021?",
+      "facts": [
+        {
+          "fact": "2021: 1.5%.",
+          "items": [
+            104145
+          ]
+        },
+        {
+          "fact": "2022: 4.1%.",
+          "items": [
+            122044
+          ]
+        },
+        {
+          "fact": "2023: 7%.",
+          "items": [
+            143140
+          ]
+        },
+        {
+          "fact": "2024: 7.7%.",
+          "items": [
+            162062
+          ]
+        },
+        {
+          "fact": "2025: 2.7%.",
+          "items": [
+            178804
+          ]
+        },
+        {
+          "fact": "2026: 4.8%.",
+          "items": [
+            188001
+          ]
+        }
+      ],
+      "note": "These are the rises the Cabinet recommended to the full Council. Shared ownership rents are separate."
+    },
+    {
+      "number": 14,
+      "kind": "several meetings",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "What new rules for dog owners did Wolverhampton add in 2023 and 2026?",
+      "facts": [
+        {
+          "fact": "2023: at least two of these: no dogs in water features, leads in council cemeteries, giving a name when asked, carrying something to pick up mess.",
+          "items": [
+            151844
+          ]
+        },
+        {
+          "fact": "2026: dogs in public must wear a collar or tag with the owner's details.",
+          "items": [
+            208730
+          ]
+        }
+      ]
+    },
+    {
+      "number": 15,
+      "kind": "later change",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "Is Sandwell still building new council homes at Carrington Road in Friar Park?",
+      "facts": [
+        {
+          "fact": "In 2021 the Cabinet accepted a tender for 30 new council homes there.",
+          "items": [
+            1157,
+            7918
+          ]
+        },
+        {
+          "fact": "By July 2025 that scheme, and a smaller one of 17 homes, had been dropped as poor value for money.",
+          "items": [
+            7918
+          ]
+        },
+        {
+          "fact": "The site is to be sold for supported living homes instead.",
+          "items": [
+            7918
+          ]
+        }
+      ],
+      "latest": [
+        7918
+      ],
+      "note": "The two meetings disagree. The 2021 minutes accept a tender, and the 2025 minutes say that no offer was taken forward."
+    },
+    {
+      "number": 16,
+      "kind": "later change",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "Will the People's Orchestra take over the old Smethwick swimming baths?",
+      "facts": [
+        {
+          "fact": "In March 2023 the orchestra was given three months to work up a plan to take on the building.",
+          "items": [
+            3639,
+            5894
+          ]
+        },
+        {
+          "fact": "In July 2024 that was judged not workable, and the Cabinet agreed to sell the building on the open market.",
+          "items": [
+            5894
+          ]
+        }
+      ],
+      "latest": [
+        5894
+      ]
+    },
+    {
+      "number": 17,
+      "kind": "later change",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "Can the traders at Wolverhampton's wholesale market stay there?",
+      "facts": [
+        {
+          "fact": "In July 2021 the plan was to rearrange the site for both the market and the council's vehicles.",
+          "items": [
+            118462,
+            179410
+          ]
+        },
+        {
+          "fact": "In November 2024 the Cabinet agreed to end the traders' tenancies and use the site for council services.",
+          "items": [
+            179410
+          ]
+        }
+      ],
+      "latest": [
+        179410
+      ]
+    },
+    {
+      "number": 18,
+      "kind": "later change",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "Is the new health centre in Oxley, Wolverhampton, still going ahead?",
+      "facts": [
+        {
+          "fact": "In March 2022 the Cabinet approved a health centre with homes on the old day centre site.",
+          "items": [
+            132086,
+            190437
+          ]
+        },
+        {
+          "fact": "In October 2025 it agreed to use the site for housing instead.",
+          "items": [
+            190437
+          ]
+        }
+      ],
+      "latest": [
+        190437
+      ],
+      "note": "Item 193585, from November 2025, also says the health centre is not going ahead as first planned."
+    },
+    {
+      "number": 19,
+      "kind": "later change",
+      "councils": [
+        "Sandwell",
+        "Wolverhampton"
+      ],
+      "question": "Is the Black Country Plan for new homes still going ahead?",
+      "facts": [
+        {
+          "fact": "In summer 2021 a draft was approved for public comment.",
+          "items": [
+            67619,
+            521
+          ]
+        },
+        {
+          "fact": "Work on it stopped in October 2022.",
+          "items": [
+            144242,
+            2977,
+            5022
+          ]
+        },
+        {
+          "fact": "Councils are making their own local plans instead.",
+          "items": [
+            144242,
+            2977,
+            5022
+          ]
+        }
+      ],
+      "latest": [
+        144242,
+        2977,
+        5022
+      ],
+      "note": "A right answer need not say why. The reason was that Dudley pulled out."
+    },
+    {
+      "number": 20,
+      "kind": "no answer",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "How much does Wolverhampton charge for a purple bin collection?",
+      "facts": [],
+      "note": "Near miss. Item 194206 says the charge is to be frozen for three years, but not what it is. Item 2968 gives Sandwell's garden waste charge, which is not an answer."
+    },
+    {
+      "number": 21,
+      "kind": "no answer",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "How much is the fine in Sandwell for not picking up after your dog?",
+      "facts": [],
+      "note": "Near miss. Item 5120 makes it an offence and counts the penalties issued, but gives no amount."
+    },
+    {
+      "number": 22,
+      "kind": "no answer",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "How much does it cost to rent a stall in the new West Bromwich indoor market?",
+      "facts": [],
+      "note": "Near miss. Items 9303 and 10796 mention the market, but not its rents."
+    },
+    {
+      "number": 23,
+      "kind": "no answer",
+      "councils": [
+        "Sandwell"
+      ],
+      "question": "Is Sandwell Council putting on a fireworks display this year?",
+      "facts": [],
+      "note": "Never covered. No item mentions fireworks or a bonfire."
+    },
+    {
+      "number": 24,
+      "kind": "no answer",
+      "councils": [
+        "Wolverhampton"
+      ],
+      "question": "How much does it cost to get married at Wolverhampton register office?",
+      "facts": [],
+      "note": "Never covered. No item mentions weddings, ceremonies or a register office."
+    }
+  ]
+}

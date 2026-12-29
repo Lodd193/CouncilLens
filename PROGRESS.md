@@ -12,7 +12,8 @@ in `PLAN.md`.
 | 3 | Wolverhampton Cabinet | Done |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | Done |
 | 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Built, not yet tried with a real model |
-| 6 to 9 | See `PLAN.md` | To do |
+| 6 | Test questions and scoring | Questions drafted and code tested with stand-in replies. Nothing scored yet |
+| 7 to 9 | See `PLAN.md` | To do |
 
 The app searches the new records and shows the correct date for each meeting. Written
 answers, and reading a whole meeting, have been tested with stand-in replies only.

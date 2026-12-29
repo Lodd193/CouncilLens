@@ -183,6 +183,20 @@ mypy
 Their settings are in `pyproject.toml`. Every package is fixed to one version, listed in
 `constraints.txt`.
 
+## Scoring the search and the answers
+
+`PLAN.md` explains how the project is tested, and `scoring/questions.json` holds the test
+questions. They are a draft, so nothing has been scored yet. This checks them against the
+minutes saved on your computer. It is free and sends nothing anywhere:
+
+```bash
+python -m scoring check
+```
+
+It also prints fingerprints, which are short codes that change if the text changes. Two
+people with the same fingerprints have the same minutes. The other commands are listed by
+`python -m scoring --help`. Two of them, `answers` and `judge`, cost money.
+
 ## Using the results with care
 
 Minutes are public records and name real people. Always check the council's own page

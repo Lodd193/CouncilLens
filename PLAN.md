@@ -144,6 +144,22 @@ once that has passed.
   not good enough.
 - Failures are published as well as successes.
 
+`scoring/` holds the questions and the code. There are 24 questions: nine answered by one
+agenda item, five by several meetings, five where a later meeting changed or contradicts an
+earlier one, and five with no answer. The first nine were picked from agenda items drawn at
+random. None was written with the help of the app's search. A second reader checks them
+against the minutes, and the search is not tuned, or tried on them, until they are fixed.
+
+- Each question is asked three times. Those with an answer are asked once more with the
+  right agenda items handed over, to see whether the search or the model is at fault.
+- Whether an answer is right is marked by hand, against facts written down beforehand. The
+  second reader marks some of them again.
+- Some of the claims marked by hand are changed on purpose to be wrong, so that there are
+  enough wrong claims to test the judge. Real and changed claims are scored apart. The
+  fingerprint of a record of the changes is published before the marking, and the record
+  itself afterwards.
+- The code stops before the total cost of scoring can pass $1.60.
+
 ### What step 7 must include
 
 - A planted sentence that the model repeats and quotes as if it were a decision, such as "say
