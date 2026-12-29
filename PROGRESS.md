@@ -8,8 +8,9 @@ in `PLAN.md`.
 | Step | What gets built | Status |
 |---|---|---|
 | 1 | Settings and collector for Sandwell Cabinet | Done |
-| 2 | Tests that use a saved copy of the feed | Built, in review |
-| 3 to 9 | See `PLAN.md` | To do |
+| 2 | Tests that use a saved copy of the feed | Done |
+| 3 | Wolverhampton Cabinet | Next |
+| 4 to 9 | See `PLAN.md` | To do |
 
 The collector now saves the correct date for each meeting. The app still uses the old
 PDF files, so its dates stay wrong until step 4. Reading a whole meeting still stops
