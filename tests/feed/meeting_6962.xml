@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Made for testing, in the layout of the ModernGov feed. The meeting number, date and status are real. The titles, minutes and decisions are invented. -->
+<meeting>
+  <meetingid>6962</meetingid>
+  <meetingdate>16/10/2024</meetingdate>
+  <meetingstatus>Confirmed</meetingstatus>
+  <meetingtime>3.30 pm</meetingtime>
+  <decisionpublished>True</decisionpublished>
+  <minutepublished>False</minutepublished>
+  <agendaitems>
+    <agendaitem>
+      <agendaitemid>1301</agendaitemid>
+      <agendaitemtitle>Example Road Scheme</agendaitemtitle>
+      <agendatext>
+      </agendatext>
+      <actualmeetingdate>16/10/2024</actualmeetingdate>
+      <minutesnonemptyhtmlbody>
+      </minutesnonemptyhtmlbody>
+      <decisionnonemptyhtmlbody>&lt;div class="WordSection1"&gt;
+&lt;p class="MsoNormal"&gt;&lt;span style=""&gt;That the scheme be approved.&lt;/span&gt;&lt;/p&gt;
+&lt;/div&gt;</decisionnonemptyhtmlbody>
+      <isrestricted>False</isrestricted>
+      <meetingdate>16/10/2024</meetingdate>
+      <preferreddate>16/10/2024</preferreddate>
+      <linkeddocuments>
+      </linkeddocuments>
+    </agendaitem>
+  </agendaitems>
+</meeting>

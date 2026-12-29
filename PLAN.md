@@ -68,12 +68,25 @@ files. If a meeting fails, any copy from an earlier run is kept.
 The saved minutes are not in this repository. That will be decided once the councils'
 terms for reusing them have been checked.
 
+## Testing the collector
+
+The tests run the collector on a small copy of the feed in `tests/feed/`. The layout,
+meeting numbers, dates and statuses are real, but the minutes are invented, so no council
+text is republished here. With the packages in `requirements-dev.txt` installed, run:
+
+```
+python -m pytest
+```
+
+The tests take a few seconds and need no internet or keys. They cannot show whether a
+council has changed its feed. Running the collector itself shows that.
+
 ## Build plan
 
 | Step | What gets built | It is finished when | Status |
 |---|---|---|---|
-| 1 | Settings and collector for Sandwell Cabinet | Meeting 6231 is saved with the date 22 June 2022, cancelled meetings are skipped, and empty minutes are counted and reported | Built, in review |
-| 2 | Tests that use a saved copy of the feed | They pass without the internet, and fail if a date is wrong | To do |
+| 1 | Settings and collector for Sandwell Cabinet | Meeting 6231 is saved with the date 22 June 2022, cancelled meetings are skipped, and empty minutes are counted and reported | Done |
+| 2 | Tests that use a saved copy of the feed | They pass without the internet, and fail if a date is wrong | Built, in review |
 | 3 | Wolverhampton Cabinet | It works by changing settings only, with no new code | To do |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | To do |
 | 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | To do |
