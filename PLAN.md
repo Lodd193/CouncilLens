@@ -208,7 +208,7 @@ The check of the fixes for that review added these:
 
 | What is missing | Owner | Needed by |
 |---|---|---|
-| 18. A limit on deleting. A list from the council that is valid but cut short deletes every saved meeting that is not on it. The next good run brings them back. Refuse to delete more than about a quarter of the saved meetings in one run, name them, and report a failure | Build | Step 9, before collecting runs on a schedule |
+| 18. A limit on deleting. A list from the council that is valid but cut short deletes every saved meeting that is not on it. The next good run brings them back. Refuse to delete more than about a quarter of the saved meetings in one run, name them, and report a failure. In the same change, correct the introduction of `modules/collector.py`. Lines 12 and 13 say that "text that a reader could not see on the council's page is left out", but only the common kinds are | Build | Step 9, before collecting runs on a schedule |
 | 19. Circled and raised digits in a point refused, because the figure check does not read them, and three rare blank characters removed | Build | Step 9, before it is online |
 | 20. A test that the collector reports a file it could not delete and carries on | Build | Step 9, with item 18 |
 | 21. A look at the upgraded app on a real phone. Streamlit 1.69.0 outlines the boxes, makes some text slightly smaller and adds a calendar icon | Project owner | Step 9, before it is online |
