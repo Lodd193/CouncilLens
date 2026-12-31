@@ -1,9 +1,10 @@
 """Hold the paid scoring to one round.
 
 The project owner agreed to one round, up to the limit in budget.py. A round is one set of
-answers and one judge, each with settings that never change. Once a paid result is saved, its
-settings and the number of results are written beside the total in spending.json. A run that
-would start again is then refused, even if the results have been moved or deleted.
+answers and one judge, each with settings that never change. Before the first request is sent,
+the settings are written beside the total in spending.json, and then the number of results as
+they arrive. The same settings can carry on or try again after a lost connection. A run that
+would start again with others is refused, even if the results have been moved or deleted.
 
 This stops mistakes. It can't stop someone who deletes both the results and spending.json, or
 who uses a second copy of the project. README.md says so.
@@ -47,7 +48,11 @@ class RoundResults(SavedResults):
             )
 
     def add(self, name: str, entry: Entry) -> None:
-        """Keep one result, and write down that this part of the round has started."""
+        """Keep one result, and write down how many there are."""
         super().add(name, entry)
+        self.start()
+
+    def start(self) -> None:
+        """Write down the settings and the number of results. Do this before any request."""
         started = {"settings": self.settings, "results": len(self.entries)}
         save_spending(read_spending(), SPENDING_FILE, {self.part: started})

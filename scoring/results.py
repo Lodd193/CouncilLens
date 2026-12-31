@@ -5,10 +5,10 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any, cast
 
-from modules.search import DATA_DIR
+from modules.search import DATA_DIR, SCORING_FOLDER
 
 # Everything here can contain council text, so it stays in data/, which is not uploaded.
-SCORING_DIR = DATA_DIR / "scoring"
+SCORING_DIR = DATA_DIR / SCORING_FOLDER
 
 Entry = dict[str, Any]
 

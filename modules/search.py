@@ -27,6 +27,8 @@ from chromadb.utils.embedding_functions.onnx_mini_lm_l6_v2 import ONNXMiniLM_L6_
 from modules.records import RECORD_FIELDS, Record
 
 DATA_DIR = Path("data")
+# A folder in data/ for scoring. It holds no minutes, so it is never read as a council's.
+SCORING_FOLDER = "scoring"
 INDEX_DIR = Path("search_index")
 WORDS_FILE = "words.sqlite"
 COLLECTION_NAME = "agenda_items"
@@ -135,6 +137,8 @@ def load_records(data_dir: Path = DATA_DIR) -> list[Record]:
     """Return every saved agenda item that has some text to search."""
     records = []
     for path in sorted(Path(data_dir).glob("*/*/*.json")):
+        if path.parent.parent.name == SCORING_FOLDER:
+            continue
         for record in json.loads(path.read_text(encoding="utf-8")):
             if record["minutes_text"] or record["decision_text"]:
                 records.append(record)

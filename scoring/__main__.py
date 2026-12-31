@@ -133,6 +133,7 @@ def ask_answers(name: str) -> list[str]:
         results = RoundResults("answers", ANSWERS_FILE, settings)
         model = paid_model(name)
         requests = answer_scores.plan_requests(questions.questions, index, records, model)
+        results.start()
         answer_scores.run_requests(requests, results, model)
     return [f"Saved in {ANSWERS_FILE}. Spent on scoring so far: ${read_spending():.2f}"]
 
@@ -179,6 +180,7 @@ def ask_judge(name: str) -> list[str]:
         claim: partial(judge.judge_claim, entry["claim"], records[entry["item"]], model)
         for claim, entry in claims.items()
     }
+    results.start()
     answer_scores.run_requests(requests, results, model)
     return [f"Saved in {judge_file(name)}. Spent on scoring so far: ${read_spending():.2f}"]
 

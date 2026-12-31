@@ -1188,12 +1188,38 @@ def test_message_about_changed_results_does_not_say_to_move_them(
     assert results.ASK_FIRST in printed and "Move" not in printed
 
 
-def test_run_that_got_no_reply_has_not_started_a_round(project: Path, model: StandIn) -> None:
-    model.replies = [no_reply(refusal(401))]
-    assert command.main(["answers", "--model", "gpt-6.1-terra"]) == 1
-    model.replies = [GOOD_REPLY, dropped()]
-    assert command.main(["answers"]) == 1
-    assert list(json.loads(command.ANSWERS_FILE.read_text())["results"]) == ["question 1, run 1"]
+@pytest.mark.parametrize("error", [dropped(), no_reply(refusal(401))])
+def test_round_starts_before_the_first_reply_and_can_be_tried_again(
+    project: Path,
+    model: StandIn,
+    capsys: pytest.CaptureFixture[str],
+    error: answers.AnswerError,
+) -> None:
+    results.write_json(command.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
+    results.write_json(command.CLAIM_MARKS_FILE, {"a": "yes"})
+    for start, other in (
+        (JUDGE, ["judge", "--model", "gpt-6-luna"]),
+        (["answers"], ["answers", "--model", "gpt-6.1-terra"]),
+    ):
+        model.replies = [error]
+        assert command.main(start) == 1
+        asked = len(model.sent)
+        capsys.readouterr()
+        assert command.main(other) == 1
+        assert "was started with different model" in capsys.readouterr().out
+        assert len(model.sent) == asked
+        model.replies = [error]  # the same settings are allowed to try again
+        assert command.main(start) == 1
+        assert len(model.sent) == asked + 1
+
+
+def test_backup_folder_inside_the_scoring_folder_is_not_read_as_minutes(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results.write_json(results.SCORING_DIR / "backup" / "spending.json", {"dollars": 0.1})
+    assert command.main(["check"]) == 0
+    assert "All 3 saved agenda items" in capsys.readouterr().out
+    assert search.build_index()["items"] == 3
 
 
 def test_saved_file_with_a_part_missing_gives_a_message_and_not_a_crash(

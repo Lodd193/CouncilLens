@@ -193,3 +193,4 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Fixed what the review found. The code now refuses a second round, a second judge, and any claim that has not been marked by hand. A mark typed in the wrong shape gets a message that names it. Tests now cover the four faults that were missed
 - Broke the new code on purpose in 40 ways. The first run missed one, where paying for one part of the round lost the record of the other. A test was added, and it is now caught
 - Ran the scoring commands from start to finish with a stand-in for the AI model and for the search. No real request was sent, and the search was not tried on the questions
+- Had the fixes checked. The reviewer found two small faults. A backup folder inside `data/scoring/` stopped the commands that read the minutes, and a round was only recorded once a result was saved, so a lost first request still allowed another judge. Both are fixed
