@@ -205,13 +205,20 @@ people with the same fingerprints have the same minutes. The other commands are 
 Two of them, `answers` and `judge`, cost money. Before you run either:
 
 - Make sure the $2 hard limit in "Turning on written answers" is on.
-- Keep `data/scoring/spending.json`. It holds the running total, and the code stops before
-  the total can pass $1.60. If you delete it, or the whole `data/` folder, the count starts
-  again from nothing.
+- Leave the files in `data/scoring/` where they are. `spending.json` holds the running total
+  and the settings of the round. The code stops before the total can pass $1.60, and it allows
+  one round: one set of answers, and one judge. It refuses to start again with another model or
+  other settings, or if some of these files have been moved or deleted.
+- That stops mistakes, but it is not a lock. If you delete the whole `data/scoring/` folder, edit
+  the files or use a second copy of the project, the code can't know what was spent before.
+  Then only the limit on your OpenAI account is left, and that starts again each month.
 - Run one at a time. Two together could each pass the check and overspend.
 
 If the connection is lost, the run stops and says so. Run the same command again and it
 carries on from there.
+
+The judge is only asked about claims that you have marked, and 30 at most. Finish the marking in
+`claim_marks.json` before you run `judge`.
 
 The files used for marking are kept in `data/scoring/`, and are made by hand for now:
 

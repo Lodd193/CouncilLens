@@ -7,6 +7,7 @@ still charge for it. The total is kept in a file, so it covers every run.
 """
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -50,9 +51,13 @@ def read_spending(path: Path = SPENDING_FILE) -> float:
     return dollars
 
 
-def save_spending(dollars: float, path: Path) -> None:
-    """Write down the dollars spent on scoring so far."""
-    write_json(path, {"dollars": dollars})
+def save_spending(dollars: float, path: Path, started: Mapping[str, object] | None = None) -> None:
+    """Write down the dollars spent so far, and any part of the round that has started.
+
+    What the file already says about the round is kept. rounds.py explains why.
+    """
+    saved = read_json(path) if path.exists() else {}
+    write_json(path, {**saved, **(started or {}), "dollars": dollars})
 
 
 def costs_nothing(cause: BaseException | None) -> bool:

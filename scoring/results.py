@@ -12,6 +12,8 @@ SCORING_DIR = DATA_DIR / "scoring"
 
 Entry = dict[str, Any]
 
+ASK_FIRST = "A second round of scoring needs the project owner's yes first."
+
 
 def require_parts(value: object, parts: Iterable[str], place: str) -> dict[str, Any]:
     """Return the value if it is a set of names and values that has all of these parts."""
@@ -46,7 +48,7 @@ def read_results(path: Path, settings: Mapping[str, str]) -> dict[str, Entry]:
     if changed:
         raise ValueError(
             f"{path} was made with different {' and '.join(changed)}. "
-            "Move it somewhere else before starting again."
+            f"If that was a mistake, change it back. Leave the file where it is. {ASK_FIRST}"
         )
     return cast(dict[str, Entry], saved["results"])
 

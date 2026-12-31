@@ -28,7 +28,8 @@ from scoring.questions import (
     load_questions,
     minutes_fingerprint,
 )
-from scoring.results import SCORING_DIR, Entry, SavedResults, read_json, read_results, require_parts
+from scoring.results import SCORING_DIR, Entry, read_json, read_results, require_parts
+from scoring.rounds import RoundResults
 
 PROJECT = Path(__file__).parent.parent
 ANSWERS_FILE = SCORING_DIR / "answers.json"
@@ -129,7 +130,7 @@ def ask_answers(name: str) -> list[str]:
             "minutes": minutes_fingerprint(records),
             "instructions": fingerprint(prompts),
         }
-        results = SavedResults(ANSWERS_FILE, settings)
+        results = RoundResults("answers", ANSWERS_FILE, settings)
         model = paid_model(name)
         requests = answer_scores.plan_requests(questions.questions, index, records, model)
         answer_scores.run_requests(requests, results, model)
@@ -160,16 +161,19 @@ def read_claims() -> tuple[dict[str, Entry], dict[int, Record], dict[str, str]]:
 
 
 def ask_judge(name: str) -> list[str]:
-    """Ask the judge about every claim that has no verdict from it yet."""
+    """Ask the judge about every claim marked by hand that has no verdict from it yet."""
     fixed_questions()
     claims, records, prints = read_claims()
+    if not CLAIM_MARKS_FILE.exists():
+        raise CannotRunError(f"Mark the claims by hand first, in {CLAIM_MARKS_FILE}.")
+    judge.check_claims(set(claims), read_json(CLAIM_MARKS_FILE))
     settings = {
         "model": name,
         **prints,
         "instructions": fingerprint(answers.read_prompt("judge_prompt.txt")),
         "reply limit": str(judge.REPLY_LIMIT),
     }
-    results = SavedResults(judge_file(name), settings)
+    results = RoundResults("judge", judge_file(name), settings)
     model = paid_model(name, judge.REPLY_LIMIT)
     requests = {
         claim: partial(judge.judge_claim, entry["claim"], records[entry["item"]], model)

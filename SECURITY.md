@@ -80,6 +80,9 @@ fourth of May". Step 6 measures how often points are wrong. The tests in
 - Each press of a button sends one request, or two for a meeting with missing summaries.
   Requests are never repeated automatically after an error. Each is limited to 400,000
   characters sent and 32,000 tokens returned. A longer request is refused before it is sent.
+- Scoring has its own limit of $1.60 in total, and the code allows one round. The count is kept
+  in a file on your computer. Deleting that file on its own is noticed. Deleting it together
+  with the results is not, and nor is a second copy of the project.
 - A daily limit on questions comes in step 9, before the app goes online.
 
 ## Accepted risks

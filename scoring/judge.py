@@ -33,6 +33,10 @@ JUDGE_SCHEMA: answers.Schema = {
 # The judge writes one sentence, but it is another model, so this allows about twice as much.
 REPLY_LIMIT = 4_000
 
+# The most claims in the one round that was agreed. Even if each one cited the longest saved item
+# and every reply reached the limit above, they would cost less than the limit in budget.py.
+MOST_CLAIMS = 30
+
 # The judge is good enough if it catches 8 in 10 wrong claims and passes 9 in 10 good ones.
 CATCHES_NEEDED = 8
 PASSES_NEEDED = 9
@@ -76,11 +80,38 @@ class Comparison:
         )
 
 
+def check_marks(marks: Mapping[str, object]) -> None:
+    """Stop if a mark typed by hand can't be used, and say which one it is."""
+    for name, mark in marks.items():
+        if mark not in VERDICTS:
+            raise ValueError(
+                f"the mark for claim {name} must be one of "
+                f'"yes", "no" or "not sure", as in {{"{name}": "yes"}}, not {mark}'
+            )
+
+
+def check_claims(claims: AbstractSet[str], marks: Mapping[str, object]) -> None:
+    """Stop unless these are only the claims marked by hand, and all of them are marked.
+
+    Judging every claim the app made is a separate job, with its own cost to agree. This also
+    makes sure that the marking is finished before anyone can see what the judge said.
+    """
+    if len(claims) > MOST_CLAIMS:
+        raise ValueError(
+            f"there are {len(claims)} claims, but this round may judge {MOST_CLAIMS} at most"
+        )
+    check_marks(marks)
+    if claims != set(marks):
+        names = ", ".join(sorted(claims ^ set(marks)))
+        raise ValueError(
+            "the judge is only asked about claims that have been marked by hand. "
+            f"These have a claim or a mark, but not both: {names}"
+        )
+
+
 def compare(verdicts: Mapping[str, Entry], marks: Mapping[str, str]) -> Comparison:
     """Compare the judge with the marks. "Not sure" and errors never count as a success."""
-    unknown = set(marks.values()) - set(VERDICTS)
-    if unknown:
-        raise ValueError(f"a mark must be yes, no or not sure, not {', '.join(sorted(unknown))}")
+    check_marks(marks)
     if set(verdicts) != set(marks):
         raise ValueError("the claims that were judged are not the claims that were marked")
     pairs = Counter((mark, verdicts[name].get("verdict")) for name, mark in marks.items())

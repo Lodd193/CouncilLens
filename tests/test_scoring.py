@@ -128,6 +128,20 @@ def test_real_questions_are_not_the_practice_questions() -> None:
     assert practice.isdisjoint(q.question for q in questions.load_questions().questions)
 
 
+def test_real_questions_have_not_changed_since_they_were_fixed() -> None:
+    """If this fails, a question was edited. PLAN.md says what has to happen then."""
+    saved = questions.load_questions()
+    assert saved.status == questions.FIXED
+    published = "2cd2c80b19b8e43620e9dd1264770565b33a736f88c98765eba4f876b2221293"
+    assert saved.fingerprint == published
+    assert published in (command.PROJECT / "PROGRESS.md").read_text(encoding="utf-8")
+
+
+def test_practice_question_about_the_sons_of_rest_building_has_no_answer() -> None:
+    [expected] = [item for question, item in live_check.QUESTIONS if "Sons of Rest" in question]
+    assert expected is None
+
+
 def question_entry(**changes: object) -> dict[str, object]:
     """Return a question as it is written in the file. As it stands, it is allowed."""
     entry: dict[str, object] = {
@@ -489,9 +503,30 @@ def test_outcome(question: Question, saved: results.Entry, mark: str | None, exp
     assert answer_scores.outcome(question, saved, mark) == expected
 
 
-def test_unknown_mark_is_refused() -> None:
-    with pytest.raises(ValueError, match="not fine"):
-        answer_scores.outcome(ANSWERED, entry(claims=1), "fine")
+@pytest.mark.parametrize(
+    ("mark", "message"),
+    [
+        ("right", 'should look like {"mark": "right"}.*, not "right"'),
+        (["right"], 'should look like {"mark": "right"}.*, not \\["right"\\]'),
+        ({"mark": "fine"}, 'right, incomplete, wrong, not {"mark": "fine"}'),
+        ({"wrong_items": 1}, 'should look like {"mark": "right"}'),
+        ({"mark": "right", "wrong_item": 1}, "has an unknown part: wrong_item"),
+        ({"mark": "right", "wrong_items": "1"}, 'a whole number for wrong_items, not "1"'),
+        ({"mark": "right", "wrong_names": 0.5}, "a whole number for wrong_names, not 0.5"),
+        ({"mark": "right", "wrong_points": True}, "a whole number for wrong_points, not true"),
+        ({"mark": "right", "wrong_points": -1}, "a whole number for wrong_points, not -1"),
+    ],
+)
+def test_mark_that_cannot_be_used_is_refused_and_named(mark: object, message: str) -> None:
+    replies = {"question 1, run 1": entry(claims=1)}
+    marks: dict[str, Any] = {"question 1, run 1": mark}
+    with pytest.raises(ValueError, match=f"question 1, run 1 .*{message}"):
+        answer_scores.describe([ANSWERED], replies, marks)
+
+
+def test_mark_for_a_reply_that_does_not_exist_is_refused() -> None:
+    with pytest.raises(ValueError, match="question 1, run 4, but no saved reply"):
+        answer_scores.describe([ANSWERED], {}, {"question 1, run 4": {"mark": "right"}})
 
 
 def test_answer_report_keeps_the_kinds_of_mistake_apart() -> None:
@@ -710,16 +745,30 @@ def test_agreement_counts_not_sure_when_both_say_it() -> None:
 @pytest.mark.parametrize(
     ("said", "marks", "changed", "message"),
     [
-        ({"a": {"verdict": "yes"}}, {"a": "fine"}, set(), "not fine"),
+        ({"a": {"verdict": "yes"}}, {"a": "fine"}, set(), "mark for claim a .* not fine"),
+        ({"a": {"verdict": "yes"}}, {"a": {"mark": "yes"}}, set(), "mark for claim a .* not {"),
         ({"a": {"verdict": "yes"}}, {"a": "yes", "b": "no"}, set(), "not the claims"),
         ({"a": {"verdict": "yes"}}, {"a": "yes"}, {"z"}, "was not marked"),
     ],
 )
 def test_marks_that_do_not_fit_are_refused(
-    said: dict[str, results.Entry], marks: dict[str, str], changed: set[str], message: str
+    said: dict[str, results.Entry], marks: dict[str, Any], changed: set[str], message: str
 ) -> None:
     with pytest.raises(ValueError, match=message):
         judge.describe(said, marks, changed)
+
+
+def test_judge_is_only_asked_about_claims_marked_by_hand() -> None:
+    marks = {f"claim {number}": "yes" for number in range(judge.MOST_CLAIMS)}
+    judge.check_claims(set(marks), marks)
+    with pytest.raises(ValueError, match="both: claim 0$"):
+        judge.check_claims(set(marks), {name: "yes" for name in marks if name != "claim 0"})
+    with pytest.raises(ValueError, match="both: claim 0$"):
+        judge.check_claims(set(marks) - {"claim 0"}, marks)
+    with pytest.raises(ValueError, match="mark for claim claim 0 must be"):
+        judge.check_claims(set(marks), {**marks, "claim 0": ""})
+    with pytest.raises(ValueError, match="31 claims, but this round may judge 30"):
+        judge.check_claims({*marks, "extra"}, {**marks, "extra": "yes"})
 
 
 # The sealed record
@@ -981,6 +1030,13 @@ def test_judge_has_a_lower_reply_limit_than_the_answers(
     assert model.reply_limit == answers.MAX_REPLY_TOKENS
 
 
+def test_most_claims_fit_inside_the_spending_limit_at_the_largest_size() -> None:
+    assert (judge.REPLY_LIMIT, judge.MOST_CLAIMS) == (4_000, 30)
+    # The longest item saved on 31 December 2026, with a long claim, makes 20,051 bytes to send.
+    each = budget.cost("gpt-6.1-terra", 21_000 + budget.EXTRA_TOKENS, judge.REPLY_LIMIT)
+    assert judge.MOST_CLAIMS * each < budget.LIMIT_DOLLARS
+
+
 def test_lower_reply_limit_sets_less_money_aside(tmp_path: Path) -> None:
     stand_in = StandIn("a")
     stand_in.reply_limit = 10
@@ -1025,6 +1081,119 @@ def test_mistake_in_the_claims_file_gives_a_message_and_sends_nothing(
     assert command.main(["judge", "--model", "gpt-6.1-terra"]) == 1
     assert message in capsys.readouterr().out
     assert model.sent == []
+
+
+def test_claims_that_are_not_marked_yet_are_not_judged(
+    project: Path, model: StandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    results.write_json(command.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
+    assert command.main(["judge", "--model", "gpt-6.1-terra"]) == 1
+    assert "Mark the claims by hand first" in capsys.readouterr().out
+    results.write_json(command.CLAIM_MARKS_FILE, {})
+    assert command.main(["judge", "--model", "gpt-6.1-terra"]) == 1
+    assert "but not both: a" in capsys.readouterr().out
+    assert model.sent == []
+
+
+def test_answer_mark_in_the_shape_of_a_claim_mark_gives_a_message(
+    project: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    saved = results.SavedResults(command.ANSWERS_FILE, {"questions": "code"})
+    saved.add("question 1, run 1", entry(claims=1))
+    results.write_json(command.ANSWER_MARKS_FILE, {"question 1, run 1": "right"})
+    assert command.main(["report"]) == 1
+    assert "the mark for question 1, run 1 should look like" in capsys.readouterr().out
+
+
+# One round
+
+
+JUDGE = ["judge", "--model", "gpt-6.1-terra"]
+
+
+def test_second_judge_is_refused(
+    model: StandIn, judged: tuple[list[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert command.main(JUDGE) == 0  # nothing is left to ask, so this is still the same round
+    asked, spent = len(model.sent), budget.read_spending()
+    assert command.main(["judge", "--model", "gpt-6-luna"]) == 1
+    printed = capsys.readouterr().out
+    assert "The judge part of the round was started with different model" in printed
+    assert results.ASK_FIRST in printed
+    assert (len(model.sent), budget.read_spending()) == (asked, spent)
+
+
+def test_moved_results_do_not_start_a_second_round(
+    model: StandIn, judged: tuple[list[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    asked = len(model.sent)
+    path = command.judge_file("gpt-6.1-terra")
+    saved = json.loads(path.read_text())
+    path.unlink()
+    assert command.main(JUDGE) == 1
+    assert "2 results were paid for" in capsys.readouterr().out
+    del saved["results"]["b"]
+    results.write_json(path, saved)
+    assert command.main(JUDGE) == 1
+    assert "holds 1. Put the file back" in capsys.readouterr().out
+    assert len(model.sent) == asked
+
+
+@pytest.mark.parametrize("paid", ["answers", "judge --model gpt-6.1-terra"])
+def test_deleting_the_total_does_not_start_the_count_again(
+    model: StandIn,
+    judged: tuple[list[str], Path],
+    capsys: pytest.CaptureFixture[str],
+    paid: str,
+) -> None:
+    asked = len(model.sent)
+    budget.SPENDING_FILE.unlink()
+    assert command.main(paid.split()) == 1
+    assert "spending.json is missing, but there are paid results" in capsys.readouterr().out
+    assert len(model.sent) == asked and not budget.SPENDING_FILE.exists()
+
+
+def test_answers_count_as_paid_results_when_the_total_is_missing(
+    project: Path, model: StandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model.replies = [GOOD_REPLY, dropped()]
+    assert command.main(["answers"]) == 1
+    budget.SPENDING_FILE.unlink()
+    assert command.main(["answers"]) == 1
+    assert "spending.json is missing" in capsys.readouterr().out
+
+
+def test_each_part_of_the_round_is_remembered_while_the_other_is_paid_for(
+    model: StandIn, judged: tuple[list[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    model.replies = [GOOD_REPLY, dropped()]
+    assert command.main(["answers"]) == 1
+    command.ANSWERS_FILE.unlink()
+    command.judge_file("gpt-6.1-terra").unlink()
+    for paid, saved in ((["answers"], 1), (JUDGE, 2)):
+        capsys.readouterr()
+        assert command.main(paid) == 1
+        assert f"{saved} results were paid for" in capsys.readouterr().out
+
+
+def test_message_about_changed_results_does_not_say_to_move_them(
+    project: Path, model: StandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model.replies = [GOOD_REPLY, dropped()]
+    assert command.main(["answers"]) == 1
+    capsys.readouterr()
+    assert command.main(["answers", "--model", "gpt-6.1-terra"]) == 1
+    printed = capsys.readouterr().out
+    assert "different model" in printed and "Leave the file where it is" in printed
+    assert results.ASK_FIRST in printed and "Move" not in printed
+
+
+def test_run_that_got_no_reply_has_not_started_a_round(project: Path, model: StandIn) -> None:
+    model.replies = [no_reply(refusal(401))]
+    assert command.main(["answers", "--model", "gpt-6.1-terra"]) == 1
+    model.replies = [GOOD_REPLY, dropped()]
+    assert command.main(["answers"]) == 1
+    assert list(json.loads(command.ANSWERS_FILE.read_text())["results"]) == ["question 1, run 1"]
 
 
 def test_saved_file_with_a_part_missing_gives_a_message_and_not_a_crash(

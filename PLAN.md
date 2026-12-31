@@ -144,7 +144,7 @@ results. It was 12 tasks, each run once, so it is not a score.
 - Two mistakes by the app are counted separately: giving an answer when the minutes hold
   none, and saying there is no answer when there is one.
 - The AI judge decides whether an agenda item supports a claim: yes, no or not sure. It
-  is compared with about 30 claims marked by hand, recording how often it passes good
+  is compared with up to 30 claims marked by hand, recording how often it passes good
   claims and how often it catches bad ones. A second judge is added only if the first is
   not good enough.
 - Failures are published as well as successes.
@@ -170,7 +170,12 @@ fixed. That was done on 31 December 2026.
   enough wrong claims to test the judge. Real and changed claims are scored apart. The
   fingerprint of a record of the changes is published before the marking, and the record
   itself afterwards.
-- The code stops before the total cost of scoring can pass $1.60.
+- The code stops before the total cost of scoring can pass $1.60, and it allows one round: one
+  set of answers and one judge. `README.md` says what it can't stop.
+- In this round the judge sees only the claims marked by hand, 30 at most. The code refuses any
+  others. None of the scores due from this step needs more: right answers, wrong citations and
+  wrong points are all marked by hand, and code adds up the cost. Judging every claim the app
+  made would need its own estimate and the project owner's yes.
 
 #### Rules for the paid run
 
@@ -187,7 +192,8 @@ before anything was scored. A later change is dated, with the reason, and report
   used counts as not right. A request that got no reply is asked again, as above. If a question
   turns out to be faulty, it stays in the count and the result is given with and without it.
 - **What stays the same.** The questions, instructions, exact model, search settings and number
-  of runs are written down first. If one changes, everything is scored again as a new run.
+  of runs are written down first. If one changes, everything has to be scored again. That is a
+  second round, so it needs the project owner's yes first, and a change to the code.
 - **Reporting.** The results are published whatever they show, with every miss listed.
 
 #### How the scores are reported

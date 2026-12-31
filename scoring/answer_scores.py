@@ -9,6 +9,7 @@ against facts written down beforehand, and the marks are read from a file. An an
 question that the minutes don't answer is always wrong, whatever its mark says.
 """
 
+import json
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping
 from functools import partial
@@ -34,6 +35,7 @@ UNMARKED = "not marked yet"
 WRONG = "wrong"
 RIGHT = "right"
 MARKS = (RIGHT, "incomplete", WRONG)
+PROBLEMS = ("wrong_items", "wrong_names", "wrong_points")  # counted by hand in each reply
 OUTCOMES = (
     *MARKS,
     RIGHT_SILENCE,
@@ -143,6 +145,29 @@ def run_requests(
 # Counting
 
 
+def check_marks(marks: Mapping[str, object], replies: Iterable[str]) -> None:
+    """Stop if a mark typed by hand can't be used, and say which reply it is for."""
+    replies = set(replies)
+    for name, mark in marks.items():
+        if name not in replies:
+            raise ValueError(f"there is a mark for {name}, but no saved reply has that name")
+        if not isinstance(mark, dict) or mark.get("mark") not in MARKS:
+            raise ValueError(
+                f'the mark for {name} should look like {{"mark": "right"}}, using one of '
+                f"{', '.join(MARKS)}, not {json.dumps(mark)}"
+            )
+        unknown = set(mark) - {"mark", *PROBLEMS}
+        if unknown:
+            raise ValueError(f"the mark for {name} has an unknown part: {', '.join(unknown)}")
+        for problem in PROBLEMS:
+            count = mark.get(problem, 0)
+            if type(count) is not int or count < 0:
+                raise ValueError(
+                    f"the mark for {name} needs a whole number for {problem}, "
+                    f"not {json.dumps(count)}"
+                )
+
+
 def outcome(question: Question, entry: Entry, mark: str | None) -> str:
     """Return what happened to a reader who asked this, as one of OUTCOMES."""
     if "error" in entry:
@@ -152,8 +177,6 @@ def outcome(question: Question, entry: Entry, mark: str | None) -> str:
             return WRONG
         if mark is None:
             return UNMARKED
-        if mark not in MARKS:
-            raise ValueError(f"a mark must be one of {', '.join(MARKS)}, not {mark}")
         return mark
     if not question.facts:
         return RIGHT_SILENCE
@@ -212,6 +235,7 @@ def describe(
     questions: Iterable[Question], entries: Mapping[str, Entry], marks: Mapping[str, Entry]
 ) -> list[str]:
     """Return the counts as lines to print. The kinds of mistake are never added together."""
+    check_marks(marks, entries)
     questions = list(questions)
     lines = []
     for setup in (SEARCHED, GIVEN):
@@ -236,7 +260,7 @@ def describe(
         elif "meeting" in name and "error" in entry:
             lines.append(f"{name}: {ERROR}")
 
-    for problem in ("wrong_items", "wrong_names", "wrong_points"):
+    for problem in PROBLEMS:
         total = sum(mark.get(problem, 0) for mark in marks.values())
         lines.append(f"{problem.replace('_', ' ')}, marked by hand: {total}")
     reasons = Counter(
