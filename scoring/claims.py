@@ -28,6 +28,8 @@ def judge_file(model: str) -> Path:
 
 def read_claims() -> tuple[dict[str, Entry], dict[int, Record], dict[str, str]]:
     """Return the claims, the minutes, and fingerprints of the claims and the items they cite."""
+    if not CLAIMS_FILE.exists():
+        raise ValueError(f"There is no claims file yet. It should be saved as {CLAIMS_FILE}.")
     claims = read_json(CLAIMS_FILE)
     records = by_item_id(load_records())
     for name, entry in claims.items():
@@ -44,6 +46,12 @@ def read_marks() -> dict[str, str]:
     return read_json(CLAIM_MARKS_FILE) if CLAIM_MARKS_FILE.exists() else {}
 
 
+def judge_started() -> bool:
+    """Say whether the judge has given a verdict, or been sent a request that may be charged."""
+    recorded = budget.SPENDING_FILE.exists() and "judge" in read_json(budget.SPENDING_FILE)
+    return recorded or any(SCORING_DIR.glob(JUDGE_FILES))
+
+
 def claim_name(entry: Mapping[str, object]) -> str:
     """Return the name of a claim: a code that says nothing about where it came from."""
     return fingerprint(entry)[:8]
@@ -58,11 +66,15 @@ def check_sheet(claims: Mapping[str, Entry], records: Mapping[int, Record]) -> N
     """Stop if the claims file could show which claims were changed, or can't be marked."""
     if not claims:
         raise ValueError(f"{CLAIMS_FILE} holds no claims")
+    judge.check_count(set(claims))
     for name, entry in claims.items():
         if set(entry) != set(PARTS):
             raise ValueError(f"claim {name} should have these parts only: {', '.join(PARTS)}")
         if name != claim_name(entry):
             raise ValueError(f"claim {name} should be named {claim_name(entry)}")
+        for part in ("claim", "passage"):
+            if not isinstance(entry[part], str) or not entry[part].strip():
+                raise ValueError(f"claim {name} has no words for its {part}")
         if one_line(entry["passage"]) not in one_line(item_text(records[entry["item"]])):
             raise ValueError(f"claim {name}: the passage is not in item {entry['item']}")
 

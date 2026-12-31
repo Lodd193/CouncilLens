@@ -95,16 +95,21 @@ def check_marks(marks: Mapping[str, object]) -> None:
             )
 
 
+def check_count(claims: AbstractSet[str]) -> None:
+    """Stop if there are more claims than were agreed for this round."""
+    if len(claims) > MOST_CLAIMS:
+        raise ValueError(
+            f"there are {len(claims)} claims, but this round may judge {MOST_CLAIMS} at most"
+        )
+
+
 def check_claims(claims: AbstractSet[str], marks: Mapping[str, object]) -> None:
     """Stop unless these are only the claims marked by hand, and all of them are marked.
 
     Judging every claim the app made is a separate job, with its own cost to agree. This also
     makes sure that the marking is finished before anyone can see what the judge said.
     """
-    if len(claims) > MOST_CLAIMS:
-        raise ValueError(
-            f"there are {len(claims)} claims, but this round may judge {MOST_CLAIMS} at most"
-        )
+    check_count(claims)
     check_marks(marks)
     if claims != set(marks):
         names = ", ".join(sorted(claims ^ set(marks)))

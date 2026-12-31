@@ -154,12 +154,14 @@ def ask_judge(name: str) -> list[str]:
     claims, records, prints = read_claims()
     if not CLAIM_MARKS_FILE.exists():
         raise CannotRunError(f"Mark the claims by hand first, in {CLAIM_MARKS_FILE}.")
-    judge.check_claims(set(claims), read_marks())
+    marks = read_marks()
+    judge.check_claims(set(claims), marks)
     settings = {
         "model": name,
         **prints,
         "instructions": fingerprint(answers.read_prompt("judge_prompt.txt")),
         "reply limit": str(judge.REPLY_LIMIT),
+        "marks": fingerprint(marks),
     }
     results = RoundResults("judge", judge_file(name), settings)
     left = set(claims) - set(results.entries)
@@ -181,8 +183,9 @@ def ask_judge(name: str) -> list[str]:
 def compare_judge(name: str, record: Path, published: str) -> list[str]:
     """Compare a judge's verdicts with the marks made by hand, for the same claims."""
     _, _, prints = read_claims()
-    verdicts = read_results(judge_file(name), prints)
-    return judge.describe(verdicts, read_marks(), seal.open_record(record, published))
+    marks = read_marks()
+    verdicts = read_results(judge_file(name), {**prints, "marks": fingerprint(marks)})
+    return judge.describe(verdicts, marks, seal.open_record(record, published))
 
 
 def read_command(arguments: list[str] | None) -> argparse.Namespace:

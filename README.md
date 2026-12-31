@@ -232,11 +232,14 @@ The files used for marking are kept in `data/scoring/`, and hold council text, s
 
 | File | What it holds |
 |---|---|
-| `answer_marks.json` | A mark for each answer, made by AI tools: `{"question 1, run 1": {"mark": "right", "wrong_items": 0, "wrong_names": 0, "wrong_points": 0}}`. The mark is `right`, `incomplete` or `wrong`. The counts can be left out if they are 0 |
+| `answer_marks.json` | A mark for each answer: `{"question 1, run 1": {"mark": "right", "wrong_items": 0, "wrong_names": 0, "wrong_points": 0}}`. The mark is `right`, `incomplete` or `wrong`. The counts can be left out if they are 0 |
 | `claims.json` | The claims for the judge, each with its agenda item and the closest words from the minutes: `{"3f0c9a1e": {"claim": "The library will open on Saturdays.", "item": 11, "passage": "The library will open on Saturdays from 3 April."}}`. The name is a code made from the claim, so that neither names nor order show which claims were changed. The marking sheet refuses any other name, and says what it should be |
 | `claim_marks.json` | Your mark for each claim, saved by the marking sheet: `{"3f0c9a1e": "yes"}`. It is `yes`, `no` or `not sure` |
 
-The record of changed claims is kept outside the project folder until the marking is done.
+The record of changed claims shows which claims were changed, so the person marking must not open it
+until the marking is done. Until then, whoever prepares the claims keeps it in the project's
+private shared folder, never in this folder or on GitHub. The commit that publishes its
+fingerprint says nothing about what is in it. The `compare` command reads the record afterwards.
 It looks like this: `{"changed": {"a": "The wording before it was changed."}}`. The `seal`
 command adds a random code to it and prints its fingerprint.
 

@@ -17,7 +17,7 @@ from modules.records import Record
 from modules.search import describe_meeting, item_text
 from scoring import claims, judge
 from scoring.budget import LIMIT_DOLLARS, read_spending
-from scoring.results import SCORING_DIR, Entry, write_json
+from scoring.results import Entry, write_json
 
 INTRODUCTION = (
     "An AI model wrote these claims about council minutes. Some have been changed on purpose to "
@@ -34,6 +34,9 @@ have to mention everything in the item.
 """
 BUTTONS = {judge.YES: "Yes", judge.NO: "No", judge.NOT_SURE: "Not sure"}
 ENOUGH_TO_TIME = 5
+# Seconds. The second press of a double click lands on the next claim, before it can be read.
+TOO_QUICK = 1.0
+ITEM_HEIGHT = 300  # pixels, so that the item and the buttons fit on one screen
 
 logger = logging.getLogger("councillens")
 
@@ -45,10 +48,19 @@ def first_unmarked(names: list[str], marks: Mapping[str, str], start: int = 0) -
 
 
 def save_mark(name: str, mark: str, names: list[str]) -> None:
-    """Save one mark, note how long it took, and move to the next claim with no mark."""
+    """Save one mark, note how long it took, and move to the next claim with no mark.
+
+    The page may have been open since before the judge started, so that is checked here too.
+    """
+    if claims.judge_started():
+        return
+    seconds = time.monotonic() - st.session_state.shown_at
+    if seconds < TOO_QUICK:
+        st.toast("That was too quick after the last claim, so it was not marked. Press it again.")
+        return
     marks = claims.read_marks()
     if name not in marks:
-        st.session_state.seconds.append(time.monotonic() - st.session_state.shown_at)
+        st.session_state.seconds.append(seconds)
     marks[name] = mark
     write_json(claims.CLAIM_MARKS_FILE, marks)
     move_to(first_unmarked(names, marks, names.index(name)))
@@ -75,11 +87,25 @@ def show_progress(done: int, total: int) -> None:
 
 
 def show_claim(name: str, entry: Entry, record: Record, names: list[str], mark: str | None) -> None:
-    """Show one claim, the council's words, and a button for each mark."""
+    """Show one claim, then the whole agenda item, and then a button for each mark.
+
+    The closest words come after the item. They were picked to support the claim, so reading them
+    first would pull towards "yes".
+    """
+    text = item_text(record)
     st.subheader(f"Claim {names.index(name) + 1} of {len(names)}")
     with st.container(border=True):
         st.text(entry["claim"])
-    st.write("Do the council's words support this claim?")
+    st.caption(f"The whole agenda item, {len(text.split()):,} words. Scroll to read all of it.")
+    with st.container(border=True, height=ITEM_HEIGHT, key=f"item {name}"):
+        st.text(f"{record['item_title']}\n{describe_meeting(record)}")
+        st.text(text)
+    st.caption("The closest words from that item. The whole item has to support the claim.")
+    st.text(f"“{entry['passage']}”")
+    # After a mark, the browser stays at the buttons, so the next claim is shown here as well.
+    st.write("Does the agenda item support this claim?")
+    with st.container(border=True):
+        st.text(entry["claim"])
     for column, (value, label) in zip(st.columns(3), BUTTONS.items(), strict=True):
         column.button(
             label,
@@ -91,11 +117,6 @@ def show_claim(name: str, entry: Entry, record: Record, names: list[str], mark: 
         )
     if mark:
         st.caption(f"Your mark: {BUTTONS[mark]}. You can change it.")
-    st.caption("The closest words from the minutes. Start here, then check the whole item.")
-    st.text(f"“{entry['passage']}”")
-    st.caption("The whole agenda item")
-    st.text(f"{record['item_title']}\n{describe_meeting(record)}")
-    st.text(item_text(record))
 
 
 def show_finished(entries: Mapping[str, Entry], records: Mapping[int, Record]) -> None:
@@ -120,7 +141,7 @@ def show_sheet() -> None:
     judge.check_marks(marks)
     if not set(marks) <= set(names):
         raise ValueError(f"{claims.CLAIM_MARKS_FILE} has marks for claims that are not here")
-    if any(SCORING_DIR.glob(claims.JUDGE_FILES)):
+    if claims.judge_started():
         st.info("The judge has started, so the marks can't be changed now.")
         return
     if "place" not in st.session_state:
@@ -128,8 +149,8 @@ def show_sheet() -> None:
         move_to(first_unmarked(names, marks))
     place = st.session_state.place
 
-    st.write(INTRODUCTION)
     with st.expander("How to mark", expanded=not marks):
+        st.write(INTRODUCTION)
         st.markdown(RULES)
     show_progress(len(marks), len(names))
     back, forward = st.columns(2)

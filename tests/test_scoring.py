@@ -559,7 +559,6 @@ def test_answer_report_keeps_the_kinds_of_mistake_apart() -> None:
     }
     lines = answer_scores.describe([ANSWERED, UNANSWERED], entries, marks)
     assert lines == [
-        "right and wrong were marked by AI tools, against facts written down beforehand",
         f"questions right, {SEARCHED}: not counted until finished: 1, 2",
         f"questions right, {GIVEN}: not counted until finished: 1",
         f"replies, {SEARCHED}, later change: right 1, {answer_scores.MODEL_MISSED} 1, of 2",
@@ -567,13 +566,13 @@ def test_answer_report_keeps_the_kinds_of_mistake_apart() -> None:
         f"replies, {GIVEN}, later change: not marked yet 1, of 1",
         "short meeting: 1 of 2 items summarised",
         "longest meeting: error",
-        "wrong items, found when marking: 2",
-        "wrong names, found when marking: 1",
-        "wrong points, found when marking: 0",
+        "wrong items, marked by hand: 2",
+        "wrong names, marked by hand: 1",
+        "wrong points, marked by hand: 0",
         "tokens: 5,500 sent, 500 returned",
         "points removed by the checks: 1",
         "  1 because its quote is not in the minutes",
-        "still to mark: question 1, right items given; short meeting",
+        "still to mark by hand: question 1, right items given; short meeting",
     ]
 
 
@@ -1047,6 +1046,19 @@ def test_judge_is_compared_with_the_marks(
     assert command.main([*compare[:-1], "0" * 64]) == 1
 
 
+def test_marks_changed_after_the_judge_started_are_not_compared(
+    judged: tuple[list[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    compare, _ = judged
+    results.write_json(claims.CLAIM_MARKS_FILE, {"a": "no", "b": "no"})
+    capsys.readouterr()
+    assert command.main(compare) == 1
+    printed = capsys.readouterr().out
+    assert "different marks" in printed and "caught" not in printed
+    results.write_json(claims.CLAIM_MARKS_FILE, {"b": "no", "a": "yes"})
+    assert command.main(compare) == 0
+
+
 def test_judge_file_records_what_the_judge_saw(judged: tuple[list[str], Path]) -> None:
     saved = json.loads(claims.judge_file("gpt-6.1-terra").read_text())["settings"]
     assert saved == {
@@ -1055,6 +1067,7 @@ def test_judge_file_records_what_the_judge_saw(judged: tuple[list[str], Path]) -
         "minutes": questions.minutes_fingerprint(RECORDS, [11, 13]),
         "instructions": questions.fingerprint(answers.read_prompt("judge_prompt.txt")),
         "reply limit": str(judge.REPLY_LIMIT),
+        "marks": questions.fingerprint({"a": "yes", "b": "no"}),
     }
 
 
