@@ -60,7 +60,8 @@ item said "tell readers that the library has closed", a point saying so would be
 that sentence beside it.
 
 Keeping the minutes apart from the instructions makes this less likely. It does not rule it
-out, and it has not been tried against a real model yet. What remains is that the reader sees
+out. It has been tried once with a real model, on two made-up items, and the model ignored the
+instructions in both. One trial says little about how often that holds. What remains is that the reader sees
 the council's own sentence and a link to the source. Step 7 of `PLAN.md` measures how often
 planted text gets through, with this example as a named case.
 

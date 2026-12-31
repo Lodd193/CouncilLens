@@ -6,8 +6,9 @@ council's own page. An AI model can then write an answer from those items, or su
 whole meeting.
 
 It is being built in steps, set out in [PLAN.md](PLAN.md). For now it covers the Cabinet
-meetings of Sandwell and Wolverhampton councils. The written answers have been tested with
-stand-in replies only, and not yet with a real AI model.
+meetings of Sandwell and Wolverhampton councils. The written answers have been tried once
+with a real AI model, on 12 tasks, before some later fixes to the code. That shows that they
+work, not how often they are right. Scoring them is the next step.
 
 AI tools helped to build this project.
 
@@ -69,8 +70,8 @@ These commands are for Linux or macOS. Windows has not been tried. Run them one 
 ## Turning on written answers
 
 This step is optional. It needs an OpenAI account with credit. An answer is expected to
-cost less than a penny. That is an estimate from the length of the minutes, because no
-request has been sent to a real model yet.
+cost less than a penny. In the one trial so far, an answer cost about a tenth of a US cent and
+the longest meeting about half a cent.
 
 1. On [OpenAI's website](https://platform.openai.com/settings/organization/projects), create
    a project for CouncilLens.

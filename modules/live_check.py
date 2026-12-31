@@ -5,7 +5,7 @@ use stand-in replies instead, and cost nothing. Run it from the project folder w
 
     python -m modules.live_check
 
-It asks the ten trial questions in PROGRESS.md, reads the longest saved meeting to the end,
+It asks ten trial questions, reads the longest saved meeting to the end,
 and tries two made-up agenda items that contain instructions. To compare another model, add
 its name, such as --model gpt-6.1-terra.
 
@@ -27,12 +27,13 @@ from modules.records import Record
 from modules.search import DATA_DIR, SearchIndex, item_text
 
 # Each trial question with the council's number for the item known to answer it, or None if
-# the minutes hold no answer.
+# the minutes hold no answer. PROGRESS.md has the results.
 QUESTIONS = [
     ("What is the council doing about badly run shared houses?", 4255),
     ("How will residents be told about the new local plan for Sandwell?", 3204),
     ("How much did the Microsoft server licences cost?", 1819),
-    ("Who is taking over the old building in Victoria Park?", 5900),
+    # Item 5900 only invites offers for this building, and no minutes say who took it.
+    ("Who is taking over the Sons of Rest building in Victoria Park?", None),
     ("Is the Sea Cadets' building being handed over to them?", 173828),
     ("What is happening to the old eye hospital?", 131681),
     ("Which rules cover trading standards across the four Black Country councils?", 121331),

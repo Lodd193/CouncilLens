@@ -99,7 +99,7 @@ council has changed its feed. Running the collector itself shows that.
 | 2 | Tests that use a saved copy of the feed | They pass without the internet, and fail if a date is wrong | Done |
 | 3 | Wolverhampton Cabinet | It works by changing settings only, with no new code | Done |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | A fresh copy of the project can be set up by following the README | Done |
-| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | Built, not yet tried with a real model |
+| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | The longest saved meeting is read to the end | Done. Tried once with a real model on 31 December 2026 |
 | 6 | About 20 test questions with known answers, and an AI judge that checks the sources | Search score, answer accuracy, wrong citations and cost are recorded, and the judge has been checked against marking by hand | To do |
 | 7 | Hidden instructions planted in made-up minutes | Results are recorded before and after the fix | To do |
 | 8 | README, licence and standard documents | They match the portfolio's documentation standard | To do |
@@ -129,8 +129,9 @@ More councils are added after step 6.
 - A plain message when the spending limit is reached.
 
 The tests use stand-in replies, so they show what the app does with a reply but not how good
-the real replies are. `python -m modules.live_check` tries the real model. Step 5 is done
-once that has passed.
+the real replies are. `python -m modules.live_check` tries the real model. It passed on 31
+December 2026, on the version of the code before the review fixes. `PROGRESS.md` has the
+results. It was 12 tasks, each run once, so it is not a score.
 
 ### How step 6 will be tested
 

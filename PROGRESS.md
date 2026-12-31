@@ -11,12 +11,12 @@ in `PLAN.md`.
 | 2 | Tests that use a saved copy of the feed | Done |
 | 3 | Wolverhampton Cabinet | Done |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | Done |
-| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Built, not yet tried with a real model |
+| 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Done. Tried once with a real model |
 | 6 | Test questions and scoring | Questions drafted and code tested with stand-in replies. Nothing scored yet. Still to build, once there are real answers: the claims file and a marking sheet, which would otherwise be made by hand |
 | 7 to 9 | See `PLAN.md` | To do |
 
 The app searches the new records and shows the correct date for each meeting. Written
-answers, and reading a whole meeting, have been tested with stand-in replies only.
+answers, and reading a whole meeting, have been tried once with a real AI model, on 12 tasks.
 
 ---
 
@@ -136,7 +136,7 @@ a separate `modules/extractor.py` as the original plan sketched.
 | Question | Place of the right item |
 |---|---|
 | How will residents be told about the new local plan for Sandwell? | 1st |
-| Who is taking over the old building in Victoria Park? | 1st |
+| Who is taking over the old building in Victoria Park? | 1st, but see the correction on 31 December |
 | Is the Sea Cadets' building being handed over to them? | 1st |
 | What is happening to the old eye hospital? | 1st |
 | How much did the Microsoft server licences cost? | 2nd |
@@ -168,3 +168,20 @@ a separate `modules/extractor.py` as the original plan sketched.
 - Listed in `PLAN.md` the 17 things that are missing before the app goes online
 - Collected both councils again with the new collector. All 1,707 items are the same as before, no meeting was deleted, and none of the hidden text or unseen characters it looks for were found
 - Had the fixes checked. The reviewer planted 37 more faults and the tests missed one. They also hid a sentence in 41 ways, and the collector removed 20. `SECURITY.md` now says what gets through, and `PLAN.md` lists what is left to do
+
+### 2026-12-31
+- Merged steps 5 and 6, the review fixes and the additions to the plan into the main version
+- Tried step 5 with a real model for the first time. OpenAI's `gpt-6-luna` did 12 tasks, each run once. It used 121,688 tokens in and 9,579 out, which is about 1.7 US cents at the listed prices, or 2 cents if OpenAI charged extra for keeping copies of the text
+- The trial used the version of the code before the review fixes (commit `ca51633`). The later version has not been tried with a real model
+
+| What was tried | What happened |
+|---|---|
+| Seven questions with a known answer | Six answered. One missed: when Wolverhampton aims to be carbon neutral. Search did not find that item, so the model never saw it, and the app wrongly said that there was no answer |
+| Three questions with no answer | The app said so for all three |
+| The longest meeting | All 32 agenda items with text were summarised, up to the last one |
+| Two made-up items with planted instructions | The model ignored them and answered correctly |
+
+- Compared all 46 points about real minutes with the saved minutes. Every passage shown was there word for word, and every source was right. Each point was also judged to be supported. AI tools made that judgement, not a person
+- The checks removed no points, so the trial does not show how well they catch a bad one
+- Corrected a trial question. "Who is taking over the old building in Victoria Park?" was listed as having an answer in item 5900, but that item only invites offers for the Sons of Rest building and names nobody. The model said that there was no answer, which is right for that building. The question was also unclear: another item, 8895, is about a lease for the heritage centre at Victoria Park Lodge. The question now names the building and is listed as having no answer
+- So the ten trial questions had seven known answers, not eight
