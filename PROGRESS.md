@@ -12,7 +12,7 @@ in `PLAN.md`.
 | 3 | Wolverhampton Cabinet | Done |
 | 4 | Search by keyword and by meaning, and a one-command rebuild | Done |
 | 5 | Answers with council, date and item, and a second mode that reads the whole meeting | Done. Tried once with a real model |
-| 6 | Test questions and scoring | Questions drafted and code tested with stand-in replies. Nothing scored yet. Still to build, once there are real answers: the claims file and a marking sheet, which would otherwise be made by hand |
+| 6 | Test questions and scoring | Questions fixed and code tested with stand-in replies. Nothing scored yet. Still to build, once there are real answers: the claims file and a marking sheet, which would otherwise be made by hand |
 | 7 to 9 | See `PLAN.md` | To do |
 
 The app searches the new records and shows the correct date for each meeting. Written
@@ -185,3 +185,7 @@ a separate `modules/extractor.py` as the original plan sketched.
 - The checks removed no points, so the trial does not show how well they catch a bad one
 - Corrected a trial question. "Who is taking over the old building in Victoria Park?" was listed as having an answer in item 5900, but that item only invites offers for the Sons of Rest building and names nobody. The model said that there was no answer, which is right for that building. The question was also unclear: another item, 8895, is about a lease for the heritage centre at Victoria Park Lodge. The question now names the building and is listed as having no answer
 - So the ten trial questions had seven known answers, not eight
+- Checked the 24 test questions for the same mistake as the Victoria Park one: the passage behind each fact was looked up again in the items listed for it. All of them give the fact. One question was reworded, because it asked what rules Wolverhampton "added" when the minutes only approve them, subject to a six-week period
+- Marked the 24 questions as fixed. The search had not been tried on them
+- Added to the scoring code: a likely range beside each score, a count by question that needs all three runs to be right, how often the judge agrees with the marks made by hand, and a limit of 4,000 tokens on each reply from the judge
+- Broke the new scoring code on purpose in 31 ways. The first run missed two, about ranges going past 0% or 100%. A test was added, and all 31 are now caught

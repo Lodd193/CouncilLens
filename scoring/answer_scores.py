@@ -18,6 +18,7 @@ from modules.live_check import describe as describe_claims
 from modules.records import Record
 from modules.search import SearchIndex, item_text
 from scoring.questions import KINDS, Question
+from scoring.ranges import with_range
 from scoring.results import Entry, SavedResults
 from scoring.search_scores import ALL, RESULTS, how_much_found
 
@@ -31,7 +32,8 @@ MODEL_MISSED = "wrong 'no answer': the model had the evidence"
 ALL_REMOVED = "wrong 'no answer': the checks removed every point"
 UNMARKED = "not marked yet"
 WRONG = "wrong"
-MARKS = ("right", "incomplete", WRONG)
+RIGHT = "right"
+MARKS = (RIGHT, "incomplete", WRONG)
 OUTCOMES = (
     *MARKS,
     RIGHT_SILENCE,
@@ -87,6 +89,13 @@ def summarise(records: list[Record], model: answers.LanguageModel) -> Entry:
     }
 
 
+def reply_names(question: Question, setup: str) -> list[str]:
+    """Return the names that the replies to a question are saved under."""
+    if setup == SEARCHED:
+        return [f"question {question.number}, run {run}" for run in range(1, RUNS + 1)]
+    return [f"question {question.number}, {GIVEN}"] if question.facts else []
+
+
 def plan_requests(
     questions: Iterable[Question],
     index: SearchIndex,
@@ -96,15 +105,11 @@ def plan_requests(
     """Return everything to ask, by name. Nothing is sent until each one is called."""
     requests: dict[str, Callable[[], Entry]] = {}
     for question in questions:
-        for run in range(1, RUNS + 1):
-            requests[f"question {question.number}, run {run}"] = partial(
-                ask_after_search, question, index, model
-            )
-        if question.facts:
-            right_items = [records[item] for item in question.items()]
-            requests[f"question {question.number}, {GIVEN}"] = partial(
-                ask_question, question, GIVEN, right_items, model
-            )
+        for name in reply_names(question, SEARCHED):
+            requests[name] = partial(ask_after_search, question, index, model)
+        right_items = [records[item] for item in question.items()]
+        for name in reply_names(question, GIVEN):
+            requests[name] = partial(ask_question, question, GIVEN, right_items, model)
     for size, meeting in zip(("short", "middling", "longest"), choose_meetings(index), strict=True):
         requests[f"{size} meeting"] = partial(summarise, meeting, model)
     return requests
@@ -157,25 +162,71 @@ def outcome(question: Question, entry: Entry, mark: str | None) -> str:
     return MODEL_MISSED if how_much_found(question, entry["items_sent"]) == ALL else SEARCH_MISSED
 
 
+def find_outcomes(
+    question: Question, setup: str, entries: Mapping[str, Entry], marks: Mapping[str, Entry]
+) -> list[str]:
+    """Return what happened in each reply to a question that has been saved."""
+    return [
+        outcome(question, entries[name], marks.get(name, {}).get("mark"))
+        for name in reply_names(question, setup)
+        if name in entries
+    ]
+
+
+def count_questions(
+    questions: Iterable[Question],
+    setup: str,
+    entries: Mapping[str, Entry],
+    marks: Mapping[str, Entry],
+) -> list[str]:
+    """Return how many questions the app got right, as lines to print.
+
+    A question is right only if every run is right. The runs repeat the same question, so
+    counting each one would make the likely range look narrower than it is.
+    """
+    rights: dict[str, list[bool]] = {"every kind": []}
+    mixed, waiting = [], []
+    for question in questions:
+        expected = len(reply_names(question, setup))
+        outcomes = find_outcomes(question, setup, entries, marks)
+        if len(outcomes) < expected or UNMARKED in outcomes:
+            waiting.append(str(question.number))
+        elif outcomes:
+            right = all(result in (RIGHT, RIGHT_SILENCE) for result in outcomes)
+            for kind in ("every kind", question.kind):
+                rights.setdefault(kind, []).append(right)
+            if len(set(outcomes)) > 1:
+                mixed.append(f"{question.number} ({', '.join(outcomes)})")
+    if waiting:
+        return [f"questions right, {setup}: not counted until finished: {', '.join(waiting)}"]
+    lines = [
+        f"questions right, {setup}, {kind}: {with_range(sum(right), len(right))}"
+        for kind, right in rights.items()
+    ]
+    if mixed:
+        lines.append(f"questions where the runs differ: {'; '.join(mixed)}")
+    return lines
+
+
 def describe(
     questions: Iterable[Question], entries: Mapping[str, Entry], marks: Mapping[str, Entry]
 ) -> list[str]:
     """Return the counts as lines to print. The kinds of mistake are never added together."""
+    questions = list(questions)
     lines = []
-    outcomes: dict[tuple[str, str], Counter[str]] = {}
-    for question in questions:
-        names = {f"question {question.number}, run {run}": SEARCHED for run in range(1, RUNS + 1)}
-        names[f"question {question.number}, {GIVEN}"] = GIVEN
-        for name, setup in names.items():
-            if name in entries:
-                result = outcome(question, entries[name], marks.get(name, {}).get("mark"))
-                outcomes.setdefault((setup, question.kind), Counter())[result] += 1
+    for setup in (SEARCHED, GIVEN):
+        lines.extend(count_questions(questions, setup, entries, marks))
     for setup in (SEARCHED, GIVEN):
         for kind in KINDS:
-            counts = outcomes.get((setup, kind))
+            counts = Counter(
+                result
+                for question in questions
+                if question.kind == kind
+                for result in find_outcomes(question, setup, entries, marks)
+            )
             if counts:
                 parts = ", ".join(f"{name} {counts[name]}" for name in OUTCOMES if counts[name])
-                lines.append(f"{setup}, {kind}: {parts}, of {counts.total()}")
+                lines.append(f"replies, {setup}, {kind}: {parts}, of {counts.total()}")
 
     for name, entry in entries.items():
         if entry.get("setup") == MEETING:

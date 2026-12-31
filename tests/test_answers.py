@@ -43,6 +43,7 @@ class StandIn:
         self.replies = list(replies)
         self.sent: list[tuple[str, dict[str, Any]]] = []
         self.input_tokens = self.output_tokens = 0
+        self.reply_limit = answers.MAX_REPLY_TOKENS
         self.replied_as = "stand-in-1"
 
     def ask(self, instructions: str, content: dict[str, Any], schema: answers.Schema) -> object:
@@ -345,6 +346,13 @@ def test_request_to_openai() -> None:
     assert "tools" not in request
     assert request["text"]["format"]["strict"] is True
     assert (model.input_tokens, model.output_tokens) == (120, 30)
+
+
+def test_reply_limit_can_be_lowered() -> None:
+    seen: list[dict[str, Any]] = []
+    client = make_model(body=reply_body(), seen=seen).client
+    send(answers.Model("test-model", client, reply_limit=500))
+    assert seen[0]["max_output_tokens"] == 500
 
 
 def test_exact_version_of_the_model_is_kept() -> None:

@@ -22,6 +22,7 @@ from scoring import answer_scores, budget, draw, judge, questions, results, seal
 from scoring.answer_scores import GIVEN, SEARCHED
 from scoring.budget import LimitedModel, StopScoringError
 from scoring.questions import Fact, Question, QuestionSet
+from scoring.ranges import likely_range, with_range
 from tests.helpers import make_record
 
 LIBRARY = make_record(11, "Library", "The library will open on Saturdays from 3 April.")
@@ -70,6 +71,7 @@ class StandIn:
         self.tokens = tokens
         self.sent: list[dict[str, Any]] = []
         self.input_tokens = self.output_tokens = 0
+        self.reply_limit = answers.MAX_REPLY_TOKENS
         self.replied_as = "stand-in-1"
 
     def ask(self, instructions: str, content: dict[str, Any], schema: answers.Schema) -> object:
@@ -235,9 +237,10 @@ def test_search_report_counts_each_method_and_kind() -> None:
         search_scores.score(single, "both", [13]),
     ]
     lines = "\n".join(search_scores.describe(scores))
-    assert "word, every kind: all of it 1, part of it 1, none of it 0, of 2" in lines
-    assert "word, one item: all of it 1, part of it 0, none of it 0, of 1" in lines
-    assert "both, every kind: all of it 0, part of it 0, none of it 1, of 1" in lines
+    half, full, none = (with_range(*score) for score in ((1, 2), (1, 1), (0, 1)))
+    assert f"word, every kind: all of it {half}, part of it 1, none of it 0" in lines
+    assert f"word, one item: all of it {full}, part of it 0, none of it 0" in lines
+    assert f"both, every kind: all of it {none}, part of it 0, none of it 1" in lines
     assert "1, word: part of it, first at 1, current position missed" in lines
 
 
@@ -506,9 +509,11 @@ def test_answer_report_keeps_the_kinds_of_mistake_apart() -> None:
     }
     lines = answer_scores.describe([ANSWERED, UNANSWERED], entries, marks)
     assert lines == [
-        f"{SEARCHED}, later change: right 1, {answer_scores.MODEL_MISSED} 1, of 2",
-        f"{SEARCHED}, no answer: wrong 1, of 1",
-        f"{GIVEN}, later change: not marked yet 1, of 1",
+        f"questions right, {SEARCHED}: not counted until finished: 1, 2",
+        f"questions right, {GIVEN}: not counted until finished: 1",
+        f"replies, {SEARCHED}, later change: right 1, {answer_scores.MODEL_MISSED} 1, of 2",
+        f"replies, {SEARCHED}, no answer: wrong 1, of 1",
+        f"replies, {GIVEN}, later change: not marked yet 1, of 1",
         "short meeting: 1 of 2 items summarised",
         "longest meeting: error",
         "wrong items, marked by hand: 2",
@@ -519,6 +524,88 @@ def test_answer_report_keeps_the_kinds_of_mistake_apart() -> None:
         "  1 because its quote is not in the minutes",
         "still to mark by hand: question 1, right items given; short meeting",
     ]
+
+
+def count_three_runs(*runs: tuple[results.Entry, str | None]) -> list[str]:
+    """Count two questions: these runs of one, and three right runs of one with no answer."""
+    entries = {f"question 1, run {n}": saved for n, (saved, _) in enumerate(runs, start=1)}
+    marks = {f"question 1, run {n}": {"mark": m} for n, (_, m) in enumerate(runs, 1) if m}
+    entries |= {f"question 2, run {n}": entry() for n in (1, 2, 3)}
+    return answer_scores.count_questions([ANSWERED, UNANSWERED], SEARCHED, entries, marks)
+
+
+def test_question_is_right_if_all_three_runs_are() -> None:
+    assert count_three_runs(*[(entry(claims=1), "right")] * 3) == [
+        f"questions right, {SEARCHED}, every kind: {with_range(2, 2)}",
+        f"questions right, {SEARCHED}, later change: {with_range(1, 1)}",
+        f"questions right, {SEARCHED}, no answer: {with_range(1, 1)}",
+    ]
+
+
+@pytest.mark.parametrize(
+    ("last", "mark", "name"),
+    [
+        (entry(claims=1), "incomplete", "incomplete"),
+        (entry(claims=1), "wrong", "wrong"),
+        ({"error": "Cut off."}, None, "error"),
+        (entry(), None, answer_scores.MODEL_MISSED),
+    ],
+)
+def test_one_bad_run_makes_the_question_not_right_and_is_listed(
+    last: results.Entry, mark: str | None, name: str
+) -> None:
+    lines = count_three_runs(*[(entry(claims=1), "right")] * 2, (last, mark))
+    assert lines[0] == f"questions right, {SEARCHED}, every kind: {with_range(1, 2)}"
+    assert lines[-1] == f"questions where the runs differ: 1 (right, right, {name})"
+
+
+def test_three_runs_that_fail_in_the_same_way_are_one_question() -> None:
+    lines = count_three_runs(*[(entry(claims=1), "wrong")] * 3)
+    assert lines[1] == f"questions right, {SEARCHED}, later change: {with_range(0, 1)}"
+    assert not any("differ" in line for line in lines)
+
+
+@pytest.mark.parametrize("runs", [2, 3])
+def test_questions_are_not_counted_while_a_run_or_a_mark_is_missing(runs: int) -> None:
+    lines = count_three_runs(*[(entry(claims=1), "right")] * 2, (entry(claims=1), None))
+    if runs == 2:
+        lines = count_three_runs(*[(entry(claims=1), "right")] * 2)
+    assert lines == [f"questions right, {SEARCHED}: not counted until finished: 1"]
+
+
+def test_questions_with_no_answer_are_not_counted_with_the_right_items_given() -> None:
+    entries = {f"question 1, {GIVEN}": entry(claims=1)}
+    marks = {f"question 1, {GIVEN}": {"mark": "right"}}
+    lines = answer_scores.count_questions([ANSWERED, UNANSWERED], GIVEN, entries, marks)
+    assert lines[0] == f"questions right, {GIVEN}, every kind: {with_range(1, 1)}"
+    assert len(lines) == 2
+
+
+# Likely ranges
+
+
+@pytest.mark.parametrize(
+    ("count", "total", "low", "high"),
+    [(20, 24, 64, 93), (24, 24, 86, 100), (4, 5, 38, 96), (0, 5, 0, 43), (45, 50, 79, 96)],
+)
+def test_score_is_shown_with_its_likely_range(count: int, total: int, low: int, high: int) -> None:
+    assert with_range(count, total) == f"{count} of {total} (likely range {low}% to {high}%)"
+
+
+def test_range_never_goes_below_nothing_or_above_everything() -> None:
+    for total in range(1, 101):
+        assert likely_range(0, total)[0] >= 0
+        assert likely_range(total, total)[1] <= 1
+
+
+def test_nothing_to_score_has_no_range() -> None:
+    assert with_range(0, 0) == "0 of 0"
+
+
+@pytest.mark.parametrize(("count", "total"), [(3, 2), (-1, 2), (0, 0)])
+def test_score_that_cannot_be_right_is_refused(count: int, total: int) -> None:
+    with pytest.raises(ValueError, match="is not a score"):
+        likely_range(count, total)
 
 
 # The judge
@@ -590,7 +677,7 @@ def test_not_sure_and_errors_never_count_as_a_success() -> None:
         "e": {"verdict": "yes"},
     }
     assert judge.compare(said, marks) == judge.Comparison(
-        wrong=2, caught=0, good=2, passed=0, marked_unsure=1, unsure=2, errors=2
+        wrong=2, caught=0, good=2, passed=0, marked_unsure=1, unsure=2, errors=2, agreed=0, total=5
     )
 
 
@@ -599,11 +686,25 @@ def test_real_and_changed_claims_are_counted_apart() -> None:
     said: dict[str, results.Entry] = {name: {"verdict": "no"} for name in marks}
     said["a"]["verdict"] = said["b"]["verdict"] = "yes"
     lines = judge.describe(said, marks, {"c", "d", "e"})
-    assert "all claims: caught 2 of 3 wrong claims, passed 1 of 2 good claims" in lines[0]
-    assert "real claims: caught 0 of 1 wrong claims, passed 1 of 1 good claims" in lines[1]
-    assert "changed claims: caught 2 of 2 wrong claims, passed 0 of 1 good claims" in lines[2]
+    for line, title, caught, passed in (
+        (lines[0], "all", (2, 3), (1, 2)),
+        (lines[1], "real", (0, 1), (1, 1)),
+        (lines[3], "changed", (2, 2), (0, 1)),
+    ):
+        assert line.startswith(
+            f"{title} claims: caught wrong claims {with_range(*caught)}, "
+            f"passed good claims {with_range(*passed)}, "
+        )
     assert "errors 0, marked not sure by hand 0. " in lines[0]
-    assert lines[3] == "changed claims that were not marked wrong by hand: 1"
+    assert lines[2] == f"real claims: the judge agreed with the mark on {with_range(1, 2)}"
+    assert lines[4] == f"changed claims: the judge agreed with the mark on {with_range(2, 3)}"
+    assert lines[5:] == ["changed claims that were not marked wrong by hand: 1"]
+
+
+def test_agreement_counts_not_sure_when_both_say_it() -> None:
+    marks = {"a": "not sure", "b": "yes", "c": "no"}
+    comparison = judge.compare({name: {"verdict": "not sure"} for name in marks}, marks)
+    assert (comparison.agreed, comparison.total) == (1, 3)
 
 
 @pytest.mark.parametrize(
@@ -677,7 +778,12 @@ def use_questions(monkeypatch: pytest.MonkeyPatch, status: str) -> None:
 def model(monkeypatch: pytest.MonkeyPatch) -> Iterator[StandIn]:
     """Return a stand-in that the commands use as the real model."""
     stand_in = StandIn()
-    monkeypatch.setattr(answers, "Model", lambda name: stand_in)
+
+    def make(name: str, reply_limit: int) -> StandIn:
+        stand_in.reply_limit = reply_limit
+        return stand_in
+
+    monkeypatch.setattr(answers, "Model", make)
     yield stand_in
     assert stand_in.replies == []
 
@@ -748,7 +854,7 @@ def test_search_command_scores_all_three_ways(
     assert command.main(["search"]) == 0
     printed = capsys.readouterr().out
     for method in ("word", "meaning", "both"):
-        assert f"{method}, every kind: all of it 1, part of it 0, none of it 0, of 1" in printed
+        assert f"{method}, every kind: all of it {with_range(1, 1)}, part of it 0" in printed
     assert "  2, " not in printed
 
 
@@ -851,7 +957,7 @@ def test_judge_is_compared_with_the_marks(
     capsys.readouterr()
     assert command.main(compare) == 0
     printed = capsys.readouterr().out
-    assert "all claims: caught 1 of 1 wrong claims, passed 1 of 1 good claims" in printed
+    assert f"all claims: caught wrong claims {with_range(1, 1)}, passed good" in printed
     assert command.main([*compare[:-1], "0" * 64]) == 1
 
 
@@ -862,7 +968,25 @@ def test_judge_file_records_what_the_judge_saw(judged: tuple[list[str], Path]) -
         "claims": questions.fingerprint(json.loads(command.CLAIMS_FILE.read_text())),
         "minutes": questions.minutes_fingerprint(RECORDS, [11, 13]),
         "instructions": questions.fingerprint(answers.read_prompt("judge_prompt.txt")),
+        "reply limit": str(judge.REPLY_LIMIT),
     }
+
+
+def test_judge_has_a_lower_reply_limit_than_the_answers(
+    model: StandIn, judged: tuple[list[str], Path]
+) -> None:
+    assert model.reply_limit == judge.REPLY_LIMIT < answers.MAX_REPLY_TOKENS
+    model.replies = [*[GOOD_REPLY] * 4, *[NO_REPLY] * 3, *[{"items": []}] * 6]
+    assert command.main(["answers"]) == 0
+    assert model.reply_limit == answers.MAX_REPLY_TOKENS
+
+
+def test_lower_reply_limit_sets_less_money_aside(tmp_path: Path) -> None:
+    stand_in = StandIn("a")
+    stand_in.reply_limit = 10
+    most = budget.cost("gpt-6-luna", len("{}{}") + budget.EXTRA_TOKENS, 10)
+    limited(tmp_path, stand_in, most * 1.001).ask("", {}, {})
+    assert len(stand_in.sent) == 1
 
 
 def test_judge_that_saw_other_claims_or_minutes_is_not_compared(

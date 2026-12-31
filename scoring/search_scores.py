@@ -10,6 +10,7 @@ from dataclasses import dataclass
 
 from modules.search import SearchIndex
 from scoring.questions import KINDS, Question
+from scoring.ranges import with_range
 
 RESULTS = 10
 METHODS = ("word", "meaning", "both")
@@ -75,8 +76,9 @@ def describe(scores: list[SearchScore]) -> list[str]:
             chosen = [s for s in scores if s.method == method and kind in (None, s.question.kind)]
             if chosen:
                 counts = Counter(s.found for s in chosen)
-                parts = ", ".join(f"{found} {counts[found]}" for found in (ALL, SOME, NONE))
-                lines.append(f"  {method}, {kind or 'every kind'}: {parts}, of {len(chosen)}")
+                parts = ", ".join(f"{found} {counts[found]}" for found in (SOME, NONE))
+                score = with_range(counts[ALL], len(chosen))
+                lines.append(f"  {method}, {kind or 'every kind'}: {ALL} {score}, {parts}")
     lines.append("Each question:")
     for s in scores:
         place = f"first at {s.first_place}" if s.first_place else "never"

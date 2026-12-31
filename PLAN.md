@@ -151,12 +151,13 @@ results. It was 12 tasks, each run once, so it is not a score.
 
 `scoring/` holds the questions and the code. There are 24 questions: nine answered by one
 agenda item, five by several meetings, five where a later meeting changed or contradicts an
-earlier one, and five with no answer. To start the first
-nine, a random draw (Python's `random.Random`, started from "step 6 Sandwell" and "step 6
-Wolverhampton") took seven agenda items from each council, leaving out routine items and any
-under 80 words. `python -m scoring draw` repeats it. Nine of the 14 were then chosen by judgement, because they held a fact that a
-resident might ask about. None was written with the help of the app's search. A second reader checks them
-against the minutes, and the search is not tuned, or tried on them, until they are fixed.
+earlier one, and five with no answer. To start the first nine, a random draw (Python's
+`random.Random`, started from "step 6 Sandwell" and "step 6 Wolverhampton") took seven agenda
+items from each council, leaving out routine items and any under 80 words. `python -m scoring
+draw` repeats it. Nine of the 14 were then chosen by judgement, because they held a fact that a
+resident might ask about. None was written with the help of the app's search. A second reader
+checks them against the minutes, and the search is not tuned, or tried on them, until they are
+fixed. That was done on 31 December 2026.
 
 - Each question is asked three times. Those with an answer are asked once more with the
   right agenda items handed over, to see whether the search or the model is at fault.
@@ -171,16 +172,15 @@ against the minutes, and the search is not tuned, or tried on them, until they a
   itself afterwards.
 - The code stops before the total cost of scoring can pass $1.60.
 
-#### Rules to settle before the paid run
+#### Rules for the paid run
 
-This is a draft. It becomes final in the commit that marks the questions as fixed, before
-anything is scored. A later change is dated, with the reason, and reported beside the results.
+These were settled on 31 December 2026, in the change that marked the questions as fixed, and
+before anything was scored. A later change is dated, with the reason, and reported beside the results.
 
 - **What counts as right.** An answer is right if it gives every fact written down for that
   question and nothing false. If the minutes hold no answer, only saying so is right.
   "Incomplete" is counted apart and is not right.
 - **Three runs count as one question.** A question is right only if all three runs are right.
-  The project's director decided this on 29 December 2026, so it is no longer a draft.
   Questions where the runs differ are listed. The runs repeat the same question, so counting
   them as 72 separate results would make the range look narrower than it is.
 - **What is excluded.** No question is left out after its result is seen. A reply that can't be
@@ -212,11 +212,13 @@ anything is scored. A later change is dated, with the reason, and reported besid
 - The test stays as it was set: the judge catches at least 8 in 10 wrong claims and passes at
   least 9 in 10 good ones. If it does not, its figures are not used as a measure of the app,
   and the comparison is published anyway.
+- The judge may use up to 4,000 tokens on one claim, counting its thinking. In the live check,
+  the largest reply to a question used 1,877 tokens and wrote four points. The judge writes one
+  sentence, but it is a different model that has not been measured. A reply that is cut off
+  costs money and counts as an error, so the limit leaves room.
 
 | Still to do for step 6 | Owner | Needed by |
 |---|---|---|
-| Make the rules above final | Build to write, project owner to mark by them | Step 6, before the paid run |
-| Add the likely range, the count by question and the agreement count to the scoring code | Build | Step 6, before the paid run |
 | Compare the judge with the marking by hand | Project owner to mark, build to compare | Step 6, before any figure from the judge is used |
 
 ### What step 7 must include

@@ -191,7 +191,7 @@ Their settings are in `pyproject.toml`. Every package is fixed to one version, l
 ## Scoring the search and the answers
 
 `PLAN.md` explains how the project is tested, and `scoring/questions.json` holds the test
-questions. They are a draft, so nothing has been scored yet. This checks them against the
+questions. They are fixed, but nothing has been scored yet. This checks them against the
 minutes saved on your computer, so collect those first. It is free and sends nothing anywhere:
 
 ```bash

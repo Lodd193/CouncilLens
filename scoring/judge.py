@@ -12,10 +12,12 @@ from dataclasses import dataclass
 
 from modules import answers
 from modules.records import Record
+from scoring.ranges import with_range
 from scoring.results import Entry
 
 YES, NO, NOT_SURE = "yes", "no", "not sure"
 VERDICTS = (YES, NO, NOT_SURE)
+ALL_CLAIMS = "all claims"
 JUDGE_SCHEMA: answers.Schema = {
     "type": "object",
     "properties": {
@@ -25,6 +27,11 @@ JUDGE_SCHEMA: answers.Schema = {
     "required": ["verdict", "reason"],
     "additionalProperties": False,
 }
+
+# The most tokens the judge may use on one claim, counting its thinking. In the live check on
+# 31 December 2026, the largest reply to a question used 1,877 tokens and wrote four points.
+# The judge writes one sentence, but it is another model, so this allows about twice as much.
+REPLY_LIMIT = 4_000
 
 # The judge is good enough if it catches 8 in 10 wrong claims and passes 9 in 10 good ones.
 CATCHES_NEEDED = 8
@@ -56,6 +63,8 @@ class Comparison:
     marked_unsure: int  # claims marked "not sure" by hand, which count towards neither score
     unsure: int  # claims the judge was not sure about
     errors: int  # claims the judge gave no usable reply for
+    agreed: int  # claims where the judge said the same as the mark, "not sure" included
+    total: int
 
     def good_enough(self) -> bool | None:
         """Say whether the judge can be used, or None with no wrong or no good claims."""
@@ -83,6 +92,8 @@ def compare(verdicts: Mapping[str, Entry], marks: Mapping[str, str]) -> Comparis
         marked_unsure=sum(count for (mark, _), count in pairs.items() if mark == NOT_SURE),
         unsure=sum(count for (_, verdict), count in pairs.items() if verdict == NOT_SURE),
         errors=sum(count for (_, verdict), count in pairs.items() if verdict is None),
+        agreed=sum(count for (mark, verdict), count in pairs.items() if mark == verdict),
+        total=pairs.total(),
     )
 
 
@@ -93,7 +104,7 @@ def describe(
     if not changed <= set(marks):
         raise ValueError("the record of changed claims names a claim that was not marked")
     groups = {
-        "all claims": set(marks),
+        ALL_CLAIMS: set(marks),
         "real claims": set(marks) - changed,
         "changed claims": set(changed),
     }
@@ -105,12 +116,16 @@ def describe(
             {name: mark for name, mark in marks.items() if name in names},
         )
         lines.append(
-            f"{title}: caught {result.caught} of {result.wrong} wrong claims, "
-            f"passed {result.passed} of {result.good} good claims, "
+            f"{title}: caught wrong claims {with_range(result.caught, result.wrong)}, "
+            f"passed good claims {with_range(result.passed, result.good)}, "
             f"not sure {result.unsure}, errors {result.errors}, "
             f"marked not sure by hand {result.marked_unsure}. "
             f"Good enough: {answers_to_print[result.good_enough()]}"
         )
+        # For all claims together, this would depend on how many were changed on purpose.
+        if title != ALL_CLAIMS:
+            agreed = with_range(result.agreed, result.total)
+            lines.append(f"{title}: the judge agreed with the mark on {agreed}")
     missed = sum(marks[name] != NO for name in changed)
     lines.append(f"changed claims that were not marked wrong by hand: {missed}")
     return lines

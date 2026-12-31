@@ -74,14 +74,14 @@ def ready_to_score() -> Iterator[tuple[QuestionSet, SearchIndex, dict[int, Recor
         index.close()
 
 
-def paid_model(name: str) -> LimitedModel:
+def paid_model(name: str, reply_limit: int = answers.MAX_REPLY_TOKENS) -> LimitedModel:
     """Return the real model, with the spending limit around it."""
     if not answers.has_key():
         raise CannotRunError(
             "No key was found. Add it to the .env file first. The README explains how."
         )
     print(f"This sends minutes to {name} and costs money. It stops at ${LIMIT_DOLLARS:.2f}.")
-    return LimitedModel(name, answers.Model(name))
+    return LimitedModel(name, answers.Model(name, reply_limit=reply_limit))
 
 
 def check() -> list[str]:
@@ -167,9 +167,10 @@ def ask_judge(name: str) -> list[str]:
         "model": name,
         **prints,
         "instructions": fingerprint(answers.read_prompt("judge_prompt.txt")),
+        "reply limit": str(judge.REPLY_LIMIT),
     }
     results = SavedResults(judge_file(name), settings)
-    model = paid_model(name)
+    model = paid_model(name, judge.REPLY_LIMIT)
     requests = {
         claim: partial(judge.judge_claim, entry["claim"], records[entry["item"]], model)
         for claim, entry in claims.items()

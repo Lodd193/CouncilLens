@@ -79,6 +79,7 @@ class LimitedModel:
             raise ValueError(f"the price of {name} is not known, so its cost cannot be limited")
         self.name, self.model, self.path, self.limit = name, model, path, limit
         self.input_tokens = self.output_tokens = 0
+        self.reply_limit = model.reply_limit
         self.replied_as = ""
 
     def ask(self, instructions: str, content: dict[str, Any], schema: answers.Schema) -> object:
@@ -92,7 +93,7 @@ class LimitedModel:
         message = answers.write_message(content)
         # A token is never less than one byte, so the bytes are the most it could be.
         sent = instructions + message + json.dumps(schema)
-        most = cost(self.name, len(sent.encode("utf-8")) + EXTRA_TOKENS, answers.MAX_REPLY_TOKENS)
+        most = cost(self.name, len(sent.encode("utf-8")) + EXTRA_TOKENS, self.reply_limit)
         spent = read_spending(self.path)
         if spent + most > self.limit:
             raise StopScoringError(

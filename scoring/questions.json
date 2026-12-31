@@ -1,5 +1,5 @@
 {
-  "status": "draft",
+  "status": "fixed",
   "questions": [
     {
       "number": 1,
@@ -314,7 +314,7 @@
       "councils": [
         "Wolverhampton"
       ],
-      "question": "What new rules for dog owners did Wolverhampton add in 2023 and 2026?",
+      "question": "What new rules for dog owners did Wolverhampton approve in 2023 and 2026?",
       "facts": [
         {
           "fact": "2023: at least two of these: no dogs in water features, leads in council cemeteries, giving a name when asked, carrying something to pick up mess.",
@@ -328,7 +328,8 @@
             208730
           ]
         }
-      ]
+      ],
+      "note": "Both were approved subject to a six-week period: for a legal challenge in 2023, and for consultation in 2026. An answer need not say so, but saying that the 2026 rule is already in force is wrong."
     },
     {
       "number": 15,

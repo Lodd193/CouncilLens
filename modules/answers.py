@@ -129,6 +129,7 @@ class LanguageModel(Protocol):
 
     input_tokens: int
     output_tokens: int
+    reply_limit: int  # the most tokens that one reply may use
     replied_as: str  # the exact version that sent the last reply, or empty before the first
 
     def ask(self, instructions: str, content: dict[str, Any], schema: Schema) -> object:
@@ -164,7 +165,13 @@ def write_message(content: dict[str, Any]) -> str:
 class Model:
     """Sends requests to the AI model and counts the tokens used."""
 
-    def __init__(self, name: str | None = None, client: openai.OpenAI | None = None) -> None:
+    def __init__(
+        self,
+        name: str | None = None,
+        client: openai.OpenAI | None = None,
+        reply_limit: int = MAX_REPLY_TOKENS,
+    ) -> None:
+        self.reply_limit = reply_limit
         self.name = name or config.LLM_MODEL
         # A request that ran out of time may still be charged for, so it is not sent again.
         self.client = client or openai.OpenAI(
@@ -188,7 +195,7 @@ class Model:
                 model=self.name,
                 instructions=instructions,
                 input=message,
-                max_output_tokens=MAX_REPLY_TOKENS,
+                max_output_tokens=self.reply_limit,
                 reasoning={"effort": "medium"},
                 store=False,
                 text={
