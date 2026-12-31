@@ -353,6 +353,9 @@ def test_room_is_left_for_what_openai_adds() -> None:
         dropped(),
         no_reply(openai.APITimeoutError(REQUEST), httpx2.ReadTimeout("Too slow.")),
         no_reply(refusal(500)),
+        no_reply(refusal(400)),
+        no_reply(refusal(408)),
+        no_reply(refusal(409)),
     ],
 )
 def test_request_that_may_have_been_charged_for_counts_in_full_and_stops_the_run(
@@ -368,6 +371,8 @@ def test_request_that_may_have_been_charged_for_counts_in_full_and_stops_the_run
     "error",
     [
         no_reply(refusal(401)),
+        no_reply(refusal(403)),
+        no_reply(refusal(404)),
         no_reply(refusal(429)),
         no_reply(openai.APIConnectionError(request=REQUEST), httpx2.ConnectError("Offline.")),
         no_reply(openai.APITimeoutError(REQUEST), httpx2.ConnectTimeout("Offline.")),
@@ -376,7 +381,7 @@ def test_request_that_may_have_been_charged_for_counts_in_full_and_stops_the_run
 def test_request_that_openai_never_worked_on_costs_nothing_and_stops_the_run(
     tmp_path: Path, error: answers.AnswerError
 ) -> None:
-    with pytest.raises(StopScoringError, match="did not work"):
+    with pytest.raises(budget.RefusedError, match="did not work"):
         limited(tmp_path, StandIn(error)).ask("", {}, {})
     assert budget.read_spending(tmp_path / "spending.json") == 0
 
@@ -1188,29 +1193,77 @@ def test_message_about_changed_results_does_not_say_to_move_them(
     assert results.ASK_FIRST in printed and "Move" not in printed
 
 
-@pytest.mark.parametrize("error", [dropped(), no_reply(refusal(401))])
-def test_round_starts_before_the_first_reply_and_can_be_tried_again(
+def mark_one_claim() -> None:
+    """Save one claim and its mark, ready for the judge."""
+    results.write_json(command.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
+    results.write_json(command.CLAIM_MARKS_FILE, {"a": "yes"})
+
+
+FIRST_AND_OTHER = [
+    (JUDGE, ["judge", "--model", "gpt-6-luna"], "gpt-6.1-terra for the judge"),
+    (["answers"], ["answers", "--model", "gpt-6.1-terra"], "gpt-6-luna for the answers"),
+]
+
+
+@pytest.mark.parametrize(("first", "other", "held"), FIRST_AND_OTHER)
+def test_round_is_held_to_its_model_after_a_request_that_may_have_been_charged(
     project: Path,
     model: StandIn,
     capsys: pytest.CaptureFixture[str],
-    error: answers.AnswerError,
+    first: list[str],
+    other: list[str],
+    held: str,
 ) -> None:
-    results.write_json(command.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
-    results.write_json(command.CLAIM_MARKS_FILE, {"a": "yes"})
-    for start, other in (
-        (JUDGE, ["judge", "--model", "gpt-6-luna"]),
-        (["answers"], ["answers", "--model", "gpt-6.1-terra"]),
-    ):
-        model.replies = [error]
-        assert command.main(start) == 1
+    mark_one_claim()
+    # The refusal in the second run cost nothing, but the first run may still be charged for.
+    for error in (dropped(), no_reply(refusal(401))):
+        model.replies = [error]  # the same settings are allowed to try again
+        assert command.main(first) == 1
+        assert model.replies == []
         asked = len(model.sent)
         capsys.readouterr()
         assert command.main(other) == 1
-        assert "was started with different model" in capsys.readouterr().out
+        printed = capsys.readouterr().out
+        assert "different model" in printed and f"This round can only use {held}." in printed
         assert len(model.sent) == asked
-        model.replies = [error]  # the same settings are allowed to try again
-        assert command.main(start) == 1
-        assert len(model.sent) == asked + 1
+
+
+@pytest.mark.parametrize(("other", "first", "_"), FIRST_AND_OTHER)
+def test_wrong_model_that_was_refused_at_no_cost_does_not_lock_out_the_right_one(
+    project: Path,
+    model: StandIn,
+    capsys: pytest.CaptureFixture[str],
+    first: list[str],
+    other: list[str],
+    _: str,
+) -> None:
+    mark_one_claim()
+    budget.save_spending(0.25, budget.SPENDING_FILE)
+    model.replies = [no_reply(refusal(401))]
+    assert command.main(first) == 1
+    assert "can only use" not in capsys.readouterr().out
+    assert results.read_json(budget.SPENDING_FILE) == {"dollars": 0.25}
+    model.replies = [no_reply(refusal(401))]
+    assert command.main(other) == 1
+    assert model.replies == []
+
+
+def test_lost_connection_says_which_model_the_round_is_held_to(
+    project: Path, model: StandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model.replies = [dropped()]
+    assert command.main(["answers"]) == 1
+    assert "This round can only use gpt-6-luna for the answers." in capsys.readouterr().out
+
+
+def test_refusal_after_a_saved_result_keeps_the_round(
+    project: Path, model: StandIn, capsys: pytest.CaptureFixture[str]
+) -> None:
+    model.replies = [GOOD_REPLY, no_reply(refusal(429))]
+    assert command.main(["answers"]) == 1
+    command.ANSWERS_FILE.unlink()
+    assert command.main(["answers"]) == 1
+    assert "1 results were paid for" in capsys.readouterr().out
 
 
 def test_backup_folder_inside_the_scoring_folder_is_not_read_as_minutes(

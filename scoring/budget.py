@@ -29,10 +29,25 @@ PRICES = {"gpt-6-luna": (0.10, 0.50), "gpt-6.1-terra": (1.00, 5.00)}
 COPYING = 1.25
 # Room for what OpenAI adds around a request, beyond the text that is counted.
 EXTRA_TOKENS = 1_000
+# The refusals that cost nothing. Each is about who is asking or what they may use, so it is given
+# before a model reads the request. That is our reading of the causes OpenAI lists. The page does
+# not say what is charged. Read on 31 December 2026, from a copy saved on 27 December:
+# https://developers.openai.com/api/docs/guides/error-codes
+# 400 is left out, because it has many causes and some could come after a model has started.
+REFUSALS = {
+    401: "the key is wrong, or can't be used from here",
+    403: "the country is not supported, or the key may not use this model",
+    404: "there is no such model, or the project may not use it",
+    429: "too many requests, no credit left, or a spending limit has been reached",
+}
 
 
 class StopScoringError(Exception):
     """No more requests should be sent. The results so far are kept."""
+
+
+class RefusedError(StopScoringError):
+    """The run stopped because of a request that is known to have cost nothing."""
 
 
 def cost(model: str, tokens_in: int, tokens_out: int) -> float:
@@ -61,9 +76,14 @@ def save_spending(dollars: float, path: Path, started: Mapping[str, object] | No
 
 
 def costs_nothing(cause: BaseException | None) -> bool:
-    """Return True if OpenAI turned a request down, or was never reached to be sent one."""
+    """Return True if OpenAI turned a request down at the door, or was never reached at all.
+
+    Every other error is treated as charged, including a lost connection, a timeout, a fault at
+    OpenAI and any refusal that is not in REFUSALS.
+    """
     if isinstance(cause, openai.APIStatusError):
-        return cause.status_code < 500
+        return cause.status_code in REFUSALS
+    # The connection was never made, so nothing was sent.
     never_reached = (httpx2.ConnectError, httpx2.ConnectTimeout)
     return isinstance(cause, openai.APIConnectionError) and isinstance(
         cause.__cause__, never_reached
@@ -114,6 +134,7 @@ class LimitedModel:
                 raise
             if costs_nothing(error.__cause__):
                 save_spending(spent, self.path)
+                raise RefusedError(f"{error} ({error.detail()})") from error
             raise StopScoringError(f"{error} ({error.detail()})") from error
         finally:
             tokens_in = self.model.input_tokens - before[0]
