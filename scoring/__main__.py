@@ -1,8 +1,8 @@
 """Run the scoring from the project folder. README.md gives the commands.
 
-"check", "draw" and "search" are free and send nothing anywhere. "answers" and "judge" send minutes
-to the AI model and cost money, up to the limit in scoring/budget.py. "report" and "compare"
-only read what has been saved.
+"check", "draw", "sample" and "search" are free and send nothing anywhere. "answers" and "judge"
+send minutes to the AI model and cost money, up to the limit in scoring/budget.py. "report" and
+"compare" only read what has been saved.
 """
 
 import argparse
@@ -109,6 +109,11 @@ def show_draw() -> list[str]:
     ]
 
 
+def show_sample() -> list[str]:
+    """Repeat the random draw of replies, and return their names."""
+    return draw.draw_replies(fixed_questions().questions)
+
+
 def score_search() -> list[str]:
     """Score the search on the fixed questions."""
     with ready_to_score() as (questions, index, records):
@@ -200,6 +205,7 @@ def read_command(arguments: list[str] | None) -> argparse.Namespace:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("check", help="check the questions against the saved minutes")
     commands.add_parser("draw", help="repeat the random draw behind the first nine questions")
+    commands.add_parser("sample", help="repeat the random draw of 12 replies")
     commands.add_parser("search", help="score the search")
     ask = commands.add_parser("answers", help="ask the questions (costs money)")
     ask.add_argument("--model", default=config.LLM_MODEL)
@@ -221,6 +227,7 @@ def main(arguments: list[str] | None = None) -> int:
     commands: dict[str, Callable[[], list[str]]] = {
         "check": check,
         "draw": show_draw,
+        "sample": show_sample,
         "search": score_search,
         "answers": lambda: ask_answers(options.model),
         "report": report_answers,

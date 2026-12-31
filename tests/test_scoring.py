@@ -894,6 +894,33 @@ def test_answers_to_other_questions_or_minutes_are_not_used(
     assert "different model and questions and minutes and instructions" in capsys.readouterr().out
 
 
+def test_sample_of_replies_is_the_one_written_down_before_any_answer(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    # This draw is never repeated with another seed. PROGRESS.md records it.
+    assert draw.REPLIES_SEED == "step 6 replies"
+    assert command.main(["sample"]) == 0
+    assert capsys.readouterr().out.splitlines() == [
+        "question 1, run 2",
+        "question 2, run 3",
+        "question 6, run 1",
+        "question 7, run 1",
+        "question 9, run 3",
+        "question 10, run 1",
+        "question 11, run 2",
+        "question 15, run 3",
+        "question 16, run 1",
+        "question 19, run 3",
+        "question 21, run 1",
+        "question 23, run 2",
+    ]
+
+
+def test_sample_does_not_depend_on_the_order_of_the_questions() -> None:
+    saved = questions.load_questions().questions
+    assert draw.draw_replies(reversed(saved)) == draw.draw_replies(saved)
+
+
 def test_draw_command_lists_the_items_drawn(
     project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

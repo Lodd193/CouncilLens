@@ -166,6 +166,9 @@ fixed. That was done on 31 December 2026.
   connection, the run stops and that request is asked again next time.
 - Whether an answer is right is marked by hand, against facts written down beforehand. The
   second reader marks some of them again.
+- A sample of 12 replies was drawn before any answer was collected, in case a person checks the
+  marks. A random draw (started from "step 6 replies") took 12 of the 24 questions, and then one
+  of the three runs for each. `python -m scoring sample` repeats it, and `PROGRESS.md` lists it.
 - Some of the claims marked by hand are changed on purpose to be wrong, so that there are
   enough wrong claims to test the judge. Real and changed claims are scored apart. The
   fingerprint of a record of the changes is published before the marking, and the record
