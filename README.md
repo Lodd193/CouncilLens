@@ -217,16 +217,24 @@ Two of them, `answers` and `judge`, cost money. Before you run either:
 If the connection is lost, the run stops and says so. Run the same command again and it
 carries on from there.
 
-The judge is only asked about claims that you have marked, and 30 at most. Finish the marking in
-`claim_marks.json` before you run `judge`.
+The judge is only asked about claims that you have marked, and 30 at most. To mark them, open the
+marking sheet:
 
-The files used for marking are kept in `data/scoring/`, and are made by hand for now:
+```bash
+streamlit run marking.py
+```
+
+It shows one claim at a time beside the council's own words. It is free and sends nothing
+anywhere. Each mark is saved as you make it, so you can stop and carry on another day. When every
+claim is marked, it shows the most that the judge can cost and the command to run.
+
+The files used for marking are kept in `data/scoring/`, and hold council text, so they are not uploaded:
 
 | File | What it holds |
 |---|---|
-| `answer_marks.json` | A mark for each answer: `{"question 1, run 1": {"mark": "right", "wrong_items": 0, "wrong_names": 0, "wrong_points": 0}}`. The mark is `right`, `incomplete` or `wrong`. The counts can be left out if they are 0 |
-| `claims.json` | The claims for the judge, each with its agenda item: `{"a": {"claim": "The library will open on Saturdays.", "item": 11}}` |
-| `claim_marks.json` | Your mark for each claim: `{"a": "yes"}`. It is `yes`, `no` or `not sure` |
+| `answer_marks.json` | A mark for each answer, made by AI tools: `{"question 1, run 1": {"mark": "right", "wrong_items": 0, "wrong_names": 0, "wrong_points": 0}}`. The mark is `right`, `incomplete` or `wrong`. The counts can be left out if they are 0 |
+| `claims.json` | The claims for the judge, each with its agenda item and the closest words from the minutes: `{"3f0c9a1e": {"claim": "The library will open on Saturdays.", "item": 11, "passage": "The library will open on Saturdays from 3 April."}}`. The name is a code made from the claim, so that neither names nor order show which claims were changed. The marking sheet refuses any other name, and says what it should be |
+| `claim_marks.json` | Your mark for each claim, saved by the marking sheet: `{"3f0c9a1e": "yes"}`. It is `yes`, `no` or `not sure` |
 
 The record of changed claims is kept outside the project folder until the marking is done.
 It looks like this: `{"changed": {"a": "The wording before it was changed."}}`. The `seal`

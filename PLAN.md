@@ -164,8 +164,9 @@ fixed. That was done on 31 December 2026.
 - If the minutes hold no answer and the app gives one, that is always a wrong answer.
 - A reply that can't be used is recorded as an error. If no reply comes, as with a lost
   connection, the run stops and that request is asked again next time.
-- Whether an answer is right is marked by hand, against facts written down beforehand. The
-  second reader marks some of them again.
+- AI tools mark whether each answer is right, against facts written down beforehand. A second
+  reader, also an AI tool, marks some of them again. This is said wherever the
+  scores are reported.
 - Some of the claims marked by hand are changed on purpose to be wrong, so that there are
   enough wrong claims to test the judge. Real and changed claims are scored apart. The
   fingerprint of a record of the changes is published before the marking, and the record
@@ -174,7 +175,7 @@ fixed. That was done on 31 December 2026.
   set of answers and one judge. `README.md` says what it can't stop.
 - In this round the judge sees only the claims marked by hand, 30 at most. The code refuses any
   others. None of the scores due from this step needs more: right answers, wrong citations and
-  wrong points are all marked by hand, and code adds up the cost. Judging every claim the app
+  wrong points are all marked separately, and code adds up the cost. Judging every claim the app
   made would need its own estimate and the project owner's yes.
 
 #### Rules for the paid run
@@ -211,7 +212,9 @@ before anything was scored. A later change is dated, with the reason, and report
 #### Checking the judge before its figures are used
 
 - The judge and the person marking use the same written rules. The marking is finished before
-  the judge's verdicts are seen.
+  the judge's verdicts are seen, and the marking sheet takes no more marks once the judge has
+  started. The sheet shows the closest words from the minutes first and the whole item below. The
+  judge is given only the whole item.
 - How often they agree is reported as a count with its range, for real claims and changed
   claims apart. Agreement alone is not the test, because it joins two different mistakes:
   passing a wrong claim and refusing a good one.

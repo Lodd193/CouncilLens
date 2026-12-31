@@ -21,7 +21,7 @@ convention = "pep257"
 "tests/*" = ["D103"]
 
 [tool.mypy]
-files = ["app.py", "config.py", "modules", "scoring", "tests"]
+files = ["app.py", "config.py", "marking.py", "modules", "scoring", "tests"]
 python_version = "3.11"
 strict = true
 

@@ -15,6 +15,7 @@ import re
 import shutil
 import sqlite3
 from collections.abc import Callable, Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any, TypedDict, cast
 
@@ -143,6 +144,17 @@ def load_records(data_dir: Path = DATA_DIR) -> list[Record]:
             if record["minutes_text"] or record["decision_text"]:
                 records.append(record)
     return records
+
+
+def format_date(iso_date: str) -> str:
+    """Turn 2022-06-22 into 22 June 2022."""
+    day = date.fromisoformat(iso_date)
+    return f"{day.day} {day:%B %Y}"
+
+
+def describe_meeting(record: Record | Meeting) -> str:
+    """Name the council, committee and date, which are shown with every result."""
+    return f"{record['council']} {record['committee']}, {format_date(record['meeting_date'])}"
 
 
 def item_text(record: Record) -> str:

@@ -4,9 +4,9 @@ Each question is asked three times in the way the app does it. Questions with an
 asked once more with the right agenda items handed over, which shows what the model does
 when the search is not to blame. Three whole meetings are summarised as well.
 
-Code can tell when the app gave no answer. Whether an answer is right is marked by hand,
-against facts written down beforehand, and the marks are read from a file. An answer to a
-question that the minutes don't answer is always wrong, whatever its mark says.
+Code can tell when the app gave no answer. Whether an answer is right is marked by AI tools,
+against facts written down beforehand, and the marks are read from a file. An answer to a question
+that the minutes don't answer is always wrong, whatever its mark says.
 """
 
 import json
@@ -32,10 +32,11 @@ SEARCH_MISSED = "wrong 'no answer': the search missed evidence"
 MODEL_MISSED = "wrong 'no answer': the model had the evidence"
 ALL_REMOVED = "wrong 'no answer': the checks removed every point"
 UNMARKED = "not marked yet"
+MARKED_BY = "right and wrong were marked by AI tools, against facts written down beforehand"
 WRONG = "wrong"
 RIGHT = "right"
 MARKS = (RIGHT, "incomplete", WRONG)
-PROBLEMS = ("wrong_items", "wrong_names", "wrong_points")  # counted by hand in each reply
+PROBLEMS = ("wrong_items", "wrong_names", "wrong_points")  # counted when marking
 OUTCOMES = (
     *MARKS,
     RIGHT_SILENCE,
@@ -146,7 +147,7 @@ def run_requests(
 
 
 def check_marks(marks: Mapping[str, object], replies: Iterable[str]) -> None:
-    """Stop if a mark typed by hand can't be used, and say which reply it is for."""
+    """Stop if a mark can't be used, and say which reply it is for."""
     replies = set(replies)
     for name, mark in marks.items():
         if name not in replies:
@@ -237,7 +238,7 @@ def describe(
     """Return the counts as lines to print. The kinds of mistake are never added together."""
     check_marks(marks, entries)
     questions = list(questions)
-    lines = []
+    lines = [MARKED_BY]
     for setup in (SEARCHED, GIVEN):
         lines.extend(count_questions(questions, setup, entries, marks))
     for setup in (SEARCHED, GIVEN):
@@ -262,7 +263,7 @@ def describe(
 
     for problem in PROBLEMS:
         total = sum(mark.get(problem, 0) for mark in marks.values())
-        lines.append(f"{problem.replace('_', ' ')}, marked by hand: {total}")
+        lines.append(f"{problem.replace('_', ' ')}, found when marking: {total}")
     reasons = Counter(
         removed["reason"] for entry in entries.values() for removed in entry.get("removed", ())
     )
@@ -274,5 +275,5 @@ def describe(
     lines.extend(f"  {count} because {reason}" for reason, count in reasons.most_common())
     waiting = [name for name, entry in entries.items() if entry.get("claims") and name not in marks]
     if waiting:
-        lines.append(f"still to mark by hand: {'; '.join(waiting)}")
+        lines.append(f"still to mark: {'; '.join(waiting)}")
     return lines

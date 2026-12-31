@@ -18,7 +18,17 @@ import pytest
 import config
 from modules import answers, live_check, search
 from scoring import __main__ as command
-from scoring import answer_scores, budget, draw, judge, questions, results, seal, search_scores
+from scoring import (
+    answer_scores,
+    budget,
+    claims,
+    draw,
+    judge,
+    questions,
+    results,
+    seal,
+    search_scores,
+)
 from scoring.answer_scores import GIVEN, SEARCHED
 from scoring.budget import LimitedModel, StopScoringError
 from scoring.questions import Fact, Question, QuestionSet
@@ -549,6 +559,7 @@ def test_answer_report_keeps_the_kinds_of_mistake_apart() -> None:
     }
     lines = answer_scores.describe([ANSWERED, UNANSWERED], entries, marks)
     assert lines == [
+        "right and wrong were marked by AI tools, against facts written down beforehand",
         f"questions right, {SEARCHED}: not counted until finished: 1, 2",
         f"questions right, {GIVEN}: not counted until finished: 1",
         f"replies, {SEARCHED}, later change: right 1, {answer_scores.MODEL_MISSED} 1, of 2",
@@ -556,13 +567,13 @@ def test_answer_report_keeps_the_kinds_of_mistake_apart() -> None:
         f"replies, {GIVEN}, later change: not marked yet 1, of 1",
         "short meeting: 1 of 2 items summarised",
         "longest meeting: error",
-        "wrong items, marked by hand: 2",
-        "wrong names, marked by hand: 1",
-        "wrong points, marked by hand: 0",
+        "wrong items, found when marking: 2",
+        "wrong names, found when marking: 1",
+        "wrong points, found when marking: 0",
         "tokens: 5,500 sent, 500 returned",
         "points removed by the checks: 1",
         "  1 because its quote is not in the minutes",
-        "still to mark by hand: question 1, right items given; short meeting",
+        "still to mark: question 1, right items given; short meeting",
     ]
 
 
@@ -863,7 +874,7 @@ def test_draft_questions_cannot_be_scored(
     name: str,
 ) -> None:
     use_questions(monkeypatch, "draft")
-    results.write_json(command.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
+    results.write_json(claims.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
     assert command.main(name.split()) == 1
     assert "still a draft" in capsys.readouterr().out
     assert model.sent == []
@@ -992,9 +1003,9 @@ def judged(
     project: Path, model: StandIn, tmp_path_factory: pytest.TempPathFactory
 ) -> tuple[list[str], Path]:
     """Judge two claims. Return the command that compares them with the marks, and the record."""
-    claims = {"a": {"claim": CLAIM, "item": 11}, "b": {"claim": "The park will open.", "item": 13}}
-    results.write_json(command.CLAIMS_FILE, claims)
-    results.write_json(command.CLAIM_MARKS_FILE, {"a": "yes", "b": "no"})
+    entries = {"a": {"claim": CLAIM, "item": 11}, "b": {"claim": "The park will open.", "item": 13}}
+    results.write_json(claims.CLAIMS_FILE, entries)
+    results.write_json(claims.CLAIM_MARKS_FILE, {"a": "yes", "b": "no"})
     record = tmp_path_factory.mktemp("sealed") / "record.json"
     results.write_json(record, {"changed": {"b": "The park will close."}})
     model.replies = [{"verdict": "yes", "reason": ""}, {"verdict": "no", "reason": "Closed."}]
@@ -1002,6 +1013,27 @@ def judged(
     assert [sent["agenda_item"]["title"] for sent in model.sent] == ["Library", "Park"]
     options = ["--model", "gpt-6.1-terra", "--record", str(record), "--fingerprint"]
     return ["compare", *options, seal.seal(record, project)], record
+
+
+def test_judge_says_what_it_can_cost_before_it_starts(
+    model: StandIn, judged: tuple[list[str], Path], capsys: pytest.CaptureFixture[str]
+) -> None:
+    loaded, records, _ = claims.read_claims()
+    each = [claims.most_to_judge(judge.MODEL, [name], loaded, records) for name in "ab"]
+    path = claims.judge_file(judge.MODEL)
+    spent = budget.read_spending()
+    path.unlink()
+    budget.SPENDING_FILE.unlink()
+    model.replies = [{"verdict": "yes", "reason": ""}, dropped()]
+    capsys.readouterr()
+    assert command.main(["judge"]) == 1
+    printed = capsys.readouterr().out
+    assert f"Claims to judge: 2. That can cost up to ${sum(each):.2f}. $0.00 is spent" in printed
+    assert printed.index("Claims to judge") < printed.index("a: done")
+    model.replies = [{"verdict": "yes", "reason": ""}]
+    assert command.main(["judge"]) == 0
+    assert f"Claims to judge: 1. That can cost up to ${each[1]:.2f}." in capsys.readouterr().out
+    assert spent < sum(each)
 
 
 def test_judge_is_compared_with_the_marks(
@@ -1016,10 +1048,10 @@ def test_judge_is_compared_with_the_marks(
 
 
 def test_judge_file_records_what_the_judge_saw(judged: tuple[list[str], Path]) -> None:
-    saved = json.loads(command.judge_file("gpt-6.1-terra").read_text())["settings"]
+    saved = json.loads(claims.judge_file("gpt-6.1-terra").read_text())["settings"]
     assert saved == {
         "model": "gpt-6.1-terra",
-        "claims": questions.fingerprint(json.loads(command.CLAIMS_FILE.read_text())),
+        "claims": questions.fingerprint(json.loads(claims.CLAIMS_FILE.read_text())),
         "minutes": questions.minutes_fingerprint(RECORDS, [11, 13]),
         "instructions": questions.fingerprint(answers.read_prompt("judge_prompt.txt")),
         "reply limit": str(judge.REPLY_LIMIT),
@@ -1054,15 +1086,15 @@ def test_judge_that_saw_other_claims_or_minutes_is_not_compared(
     project: Path, judged: tuple[list[str], Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
     compare, _ = judged
-    claims = json.loads(command.CLAIMS_FILE.read_text())
+    entries = json.loads(claims.CLAIMS_FILE.read_text())
     minutes = project / "data" / "sandwell" / "cabinet" / "1.json"
     saved = minutes.read_text()
     minutes.write_text(saved.replace("The park will close", "The park will shut"))
     assert command.main(compare) == 1
     assert "different minutes" in capsys.readouterr().out
     minutes.write_text(saved)
-    claims["b"]["claim"] = "The park will shut."
-    results.write_json(command.CLAIMS_FILE, claims)
+    entries["b"]["claim"] = "The park will shut."
+    results.write_json(claims.CLAIMS_FILE, entries)
     assert command.main(compare) == 1
     assert "different claims" in capsys.readouterr().out
 
@@ -1082,7 +1114,7 @@ def test_mistake_in_the_claims_file_gives_a_message_and_sends_nothing(
     claim: object,
     message: str,
 ) -> None:
-    results.write_json(command.CLAIMS_FILE, {"a": claim})
+    results.write_json(claims.CLAIMS_FILE, {"a": claim})
     assert command.main(["judge", "--model", "gpt-6.1-terra"]) == 1
     assert message in capsys.readouterr().out
     assert model.sent == []
@@ -1091,10 +1123,10 @@ def test_mistake_in_the_claims_file_gives_a_message_and_sends_nothing(
 def test_claims_that_are_not_marked_yet_are_not_judged(
     project: Path, model: StandIn, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    results.write_json(command.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
+    results.write_json(claims.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
     assert command.main(["judge", "--model", "gpt-6.1-terra"]) == 1
     assert "Mark the claims by hand first" in capsys.readouterr().out
-    results.write_json(command.CLAIM_MARKS_FILE, {})
+    results.write_json(claims.CLAIM_MARKS_FILE, {})
     assert command.main(["judge", "--model", "gpt-6.1-terra"]) == 1
     assert "but not both: a" in capsys.readouterr().out
     assert model.sent == []
@@ -1132,7 +1164,7 @@ def test_moved_results_do_not_start_a_second_round(
     model: StandIn, judged: tuple[list[str], Path], capsys: pytest.CaptureFixture[str]
 ) -> None:
     asked = len(model.sent)
-    path = command.judge_file("gpt-6.1-terra")
+    path = claims.judge_file("gpt-6.1-terra")
     saved = json.loads(path.read_text())
     path.unlink()
     assert command.main(JUDGE) == 1
@@ -1174,7 +1206,7 @@ def test_each_part_of_the_round_is_remembered_while_the_other_is_paid_for(
     model.replies = [GOOD_REPLY, dropped()]
     assert command.main(["answers"]) == 1
     command.ANSWERS_FILE.unlink()
-    command.judge_file("gpt-6.1-terra").unlink()
+    claims.judge_file("gpt-6.1-terra").unlink()
     for paid, saved in ((["answers"], 1), (JUDGE, 2)):
         capsys.readouterr()
         assert command.main(paid) == 1
@@ -1195,8 +1227,8 @@ def test_message_about_changed_results_does_not_say_to_move_them(
 
 def mark_one_claim() -> None:
     """Save one claim and its mark, ready for the judge."""
-    results.write_json(command.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
-    results.write_json(command.CLAIM_MARKS_FILE, {"a": "yes"})
+    results.write_json(claims.CLAIMS_FILE, {"a": {"claim": CLAIM, "item": 11}})
+    results.write_json(claims.CLAIM_MARKS_FILE, {"a": "yes"})
 
 
 FIRST_AND_OTHER = [
@@ -1301,7 +1333,7 @@ def test_saved_file_with_a_part_missing_gives_a_message_and_not_a_crash(
     assert "record.json has no changed" in capsys.readouterr().out
     assert command.main(compare) == 1
     assert "record.json has no changed" in capsys.readouterr().out
-    results.write_json(command.judge_file("gpt-6.1-terra"), {"settings": {}})
+    results.write_json(claims.judge_file("gpt-6.1-terra"), {"settings": {}})
     assert command.main(compare) == 1
     assert "has no results" in capsys.readouterr().out
 

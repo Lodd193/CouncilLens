@@ -9,6 +9,7 @@ from collections import Counter
 from collections.abc import Mapping
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
+from typing import Any
 
 from modules import answers
 from modules.records import Record
@@ -17,6 +18,8 @@ from scoring.results import Entry
 
 YES, NO, NOT_SURE = "yes", "no", "not sure"
 VERDICTS = (YES, NO, NOT_SURE)
+# A different model from the one that writes the answers, so it is less likely to repeat a mistake.
+MODEL = "gpt-6.1-terra"
 ALL_CLAIMS = "all claims"
 JUDGE_SCHEMA: answers.Schema = {
     "type": "object",
@@ -42,15 +45,17 @@ CATCHES_NEEDED = 8
 PASSES_NEEDED = 9
 
 
-def judge_claim(claim: str, record: Record, model: answers.LanguageModel) -> Entry:
-    """Return the judge's verdict on one claim, and its reason."""
+def write_request(claim: str, record: Record) -> tuple[str, dict[str, Any], answers.Schema]:
+    """Return what the judge is sent: its instructions, the claim with its item, and the form."""
     [item] = answers.describe_items({1: record})
     del item["number"]
-    reply = model.ask(
-        answers.read_prompt("judge_prompt.txt"),
-        {"claim": claim, "agenda_item": item},
-        JUDGE_SCHEMA,
-    )
+    content = {"claim": claim, "agenda_item": item}
+    return answers.read_prompt("judge_prompt.txt"), content, JUDGE_SCHEMA
+
+
+def judge_claim(claim: str, record: Record, model: answers.LanguageModel) -> Entry:
+    """Return the judge's verdict on one claim, and its reason."""
+    reply = model.ask(*write_request(claim, record))
     if not isinstance(reply, dict) or reply.get("verdict") not in VERDICTS:
         raise answers.AnswerError(answers.UNREADABLE)
     return {"verdict": reply["verdict"], "reason": str(reply.get("reason", ""))}

@@ -38,7 +38,10 @@ def read_json(path: Path, *parts: str) -> dict[str, Any]:
 def write_json(path: Path, value: object) -> None:
     """Save a value as JSON, making its folder if needed."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    # The old file stays whole until the new one is ready, in case the computer stops half way.
+    temporary = path.with_name(f"{path.name}.new")
+    temporary.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    temporary.replace(path)
 
 
 def read_results(path: Path, settings: Mapping[str, str]) -> dict[str, Entry]:

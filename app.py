@@ -9,7 +9,7 @@ import streamlit as st
 
 from modules import answers
 from modules.records import Record
-from modules.search import Meeting, SearchIndex
+from modules.search import SearchIndex, describe_meeting
 
 ALL = "All"
 ASK = "Ask a question"
@@ -32,17 +32,6 @@ logger = logging.getLogger("councillens")
 def open_index() -> SearchIndex:
     """Open the search index once, and share it between readers."""
     return SearchIndex()
-
-
-def format_date(iso_date: str) -> str:
-    """Turn 2022-06-22 into 22 June 2022."""
-    day = date.fromisoformat(iso_date)
-    return f"{day.day} {day:%B %Y}"
-
-
-def describe_meeting(record: Record | Meeting) -> str:
-    """Name the council, committee and date, which are shown with every result."""
-    return f"{record['council']} {record['committee']}, {format_date(record['meeting_date'])}"
 
 
 def show_minutes(record: Record) -> None:

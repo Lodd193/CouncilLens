@@ -56,6 +56,15 @@ def cost(model: str, tokens_in: int, tokens_out: int) -> float:
     return (tokens_in * price_in * COPYING + tokens_out * price_out) / 1_000_000
 
 
+def most_for_request(
+    model: str, instructions: str, content: dict[str, Any], schema: answers.Schema, reply: int
+) -> float:
+    """Return the most that one request can cost, if its reply runs to this many tokens."""
+    # A token is never less than one byte, so the bytes are the most it could be.
+    sent = instructions + answers.write_message(content) + json.dumps(schema)
+    return cost(model, len(sent.encode("utf-8")) + EXTRA_TOKENS, reply)
+
+
 def read_spending(path: Path = SPENDING_FILE) -> float:
     """Return the dollars spent on scoring so far."""
     if not path.exists():
@@ -115,10 +124,7 @@ class LimitedModel:
         model. A reply that can't be used is different: it is a result, and the run goes on.
         """
         # A message that is too long raises an error here, so nothing is written down as spent.
-        message = answers.write_message(content)
-        # A token is never less than one byte, so the bytes are the most it could be.
-        sent = instructions + message + json.dumps(schema)
-        most = cost(self.name, len(sent.encode("utf-8")) + EXTRA_TOKENS, self.reply_limit)
+        most = most_for_request(self.name, instructions, content, schema, self.reply_limit)
         spent = read_spending(self.path)
         if spent + most > self.limit:
             raise StopScoringError(

@@ -18,6 +18,13 @@ from modules.records import Record
 from modules.search import SearchIndex, load_records
 from scoring import answer_scores, draw, judge, seal, search_scores
 from scoring.budget import LIMIT_DOLLARS, LimitedModel, StopScoringError, read_spending
+from scoring.claims import (
+    CLAIM_MARKS_FILE,
+    judge_file,
+    most_to_judge,
+    read_claims,
+    read_marks,
+)
 from scoring.questions import (
     FIXED,
     QuestionSet,
@@ -28,23 +35,16 @@ from scoring.questions import (
     load_questions,
     minutes_fingerprint,
 )
-from scoring.results import SCORING_DIR, Entry, read_json, read_results, require_parts
+from scoring.results import SCORING_DIR, read_json, read_results
 from scoring.rounds import RoundResults
 
 PROJECT = Path(__file__).parent.parent
 ANSWERS_FILE = SCORING_DIR / "answers.json"
 ANSWER_MARKS_FILE = SCORING_DIR / "answer_marks.json"
-CLAIMS_FILE = SCORING_DIR / "claims.json"
-CLAIM_MARKS_FILE = SCORING_DIR / "claim_marks.json"
 
 
 class CannotRunError(Exception):
     """Something has to be done first. The message says what."""
-
-
-def judge_file(model: str) -> Path:
-    """Return where one judge's verdicts are saved."""
-    return SCORING_DIR / f"judge_{model}.json"
 
 
 def require_items(questions: QuestionSet, records: dict[int, Record]) -> None:
@@ -148,26 +148,13 @@ def report_answers() -> list[str]:
     return [*settings, *answer_scores.describe(questions.questions, entries, marks), spent]
 
 
-def read_claims() -> tuple[dict[str, Entry], dict[int, Record], dict[str, str]]:
-    """Return the claims, the minutes, and fingerprints of the claims and the items they cite."""
-    claims = read_json(CLAIMS_FILE)
-    records = by_item_id(load_records())
-    for name, entry in claims.items():
-        require_parts(entry, ("claim", "item"), f"claim {name} in {CLAIMS_FILE}")
-        if entry["item"] not in records:
-            raise CannotRunError(f"Claim {name}: item {entry['item']} is not saved here")
-    cited = [entry["item"] for entry in claims.values()]
-    prints = {"claims": fingerprint(claims), "minutes": minutes_fingerprint(records, cited)}
-    return claims, records, prints
-
-
 def ask_judge(name: str) -> list[str]:
     """Ask the judge about every claim marked by hand that has no verdict from it yet."""
     fixed_questions()
     claims, records, prints = read_claims()
     if not CLAIM_MARKS_FILE.exists():
         raise CannotRunError(f"Mark the claims by hand first, in {CLAIM_MARKS_FILE}.")
-    judge.check_claims(set(claims), read_json(CLAIM_MARKS_FILE))
+    judge.check_claims(set(claims), read_marks())
     settings = {
         "model": name,
         **prints,
@@ -175,7 +162,13 @@ def ask_judge(name: str) -> list[str]:
         "reply limit": str(judge.REPLY_LIMIT),
     }
     results = RoundResults("judge", judge_file(name), settings)
+    left = set(claims) - set(results.entries)
     model = paid_model(name, judge.REPLY_LIMIT)
+    print(
+        f"Claims to judge: {len(left)}. That can cost up to "
+        f"${most_to_judge(name, left, claims, records):.2f}. "
+        f"${read_spending():.2f} is spent so far."
+    )
     requests = {
         claim: partial(judge.judge_claim, entry["claim"], records[entry["item"]], model)
         for claim, entry in claims.items()
@@ -189,9 +182,7 @@ def compare_judge(name: str, record: Path, published: str) -> list[str]:
     """Compare a judge's verdicts with the marks made by hand, for the same claims."""
     _, _, prints = read_claims()
     verdicts = read_results(judge_file(name), prints)
-    return judge.describe(
-        verdicts, read_json(CLAIM_MARKS_FILE), seal.open_record(record, published)
-    )
+    return judge.describe(verdicts, read_marks(), seal.open_record(record, published))
 
 
 def read_command(arguments: list[str] | None) -> argparse.Namespace:
@@ -205,11 +196,11 @@ def read_command(arguments: list[str] | None) -> argparse.Namespace:
     ask.add_argument("--model", default=config.LLM_MODEL)
     commands.add_parser("report", help="count the saved answers")
     ask = commands.add_parser("judge", help="ask the judge about the claims (costs money)")
-    ask.add_argument("--model", required=True)
+    ask.add_argument("--model", default=judge.MODEL)
     sealed = commands.add_parser("seal", help="print the fingerprint of a record")
     sealed.add_argument("record", type=Path)
     compared = commands.add_parser("compare", help="compare the judge with the marks")
-    compared.add_argument("--model", required=True)
+    compared.add_argument("--model", default=judge.MODEL)
     compared.add_argument("--record", type=Path, required=True)
     compared.add_argument("--fingerprint", required=True)
     return parser.parse_args(arguments)
