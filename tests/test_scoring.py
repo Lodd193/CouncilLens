@@ -1256,6 +1256,16 @@ def test_lost_connection_says_which_model_the_round_is_held_to(
     assert "This round can only use gpt-6-luna for the answers." in capsys.readouterr().out
 
 
+def test_removing_one_part_of_the_round_keeps_the_other(
+    judged: tuple[list[str], Path], model: StandIn
+) -> None:
+    before = results.read_json(budget.SPENDING_FILE)
+    assert before["judge"]["results"] == 2
+    model.replies = [no_reply(refusal(401))]
+    assert command.main(["answers"]) == 1
+    assert results.read_json(budget.SPENDING_FILE) == before
+
+
 def test_refusal_after_a_saved_result_keeps_the_round(
     project: Path, model: StandIn, capsys: pytest.CaptureFixture[str]
 ) -> None:
